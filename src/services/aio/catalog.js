@@ -1,51 +1,74 @@
-import { getCatalog } from "./client.js";
+const API_ROOT = "/api/aio";
 
-export function getCatalogPage(catalog, skip = 0, signal) {
-  const extras = {};
+export async function aioGet(path, { signal } = {}) {
+  const clean = String(path).replace(/^\/+/, "");
 
-  const catalogExtras = Array.isArray(catalog?.extra)
-    ? catalog.extra
-    : [];
+  const response = await fetch(`${API_ROOT}/${clean}`, {
+    method: "GET",
+    headers: {
+      accept: "application/json"
+    },
+    signal
+  });
 
-  for (const extra of catalogExtras) {
-    if (!extra?.name) continue;
+  if (!response.ok) {
+    let message = `AIO request failed (${response.status})`;
 
-    if (extra.name === "skip") {
-      extras.skip = skip;
-    } else if (extra.default !== undefined) {
-      extras[extra.name] = extra.default;
+    try {
+      const body = await response.json();
+
+      if (body?.error) {
+        message = String(body.error);
+      } else if (body?.message) {
+        message = String(body.message);
+      }
+    } catch {
+      // Keep the HTTP error message when response is not JSON.
     }
+
+    const error = new Error(message);
+    error.status = response.status;
+
+    throw error;
   }
 
-  return getCatalog(
-    catalog.type,
-    catalog.id,
-    extras,
-    { signal }
-  );
+  return response.json();
 }
 
-export function getSearchCatalog(type, query, signal) {
-  const idByType = {
-    movie: "search.movie",
-    series: "search.series",
-    "anime movie": "search.anime_movie",
-    "anime series": "search.anime_series"
-  };
+export function getManifest(options) {
+  return aioGet("manifest.json", options);
+}
 
-  const catalogId = idByType[type];
+export function getCatalog(type, catalogId, extras = {}, options = {}) {
+  const pairs = Object.entries(extras).filter(
+    ([, value]) =>
+      value !== undefined &&
+      value !== null &&
+      value !== ""
+  );
 
-  if (!catalogId) {
-    throw new Error(`Unsupported AIO search type: ${type}`);
-  }
+  const extraPath = pairs
+    .map(([key, value]) => {
+      return `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`;
+    })
+    .join("&");
 
-  return getCatalog(
-    type,
-    catalogId,
-    {
-      search: query,
-      skip: 0
-    },
-    { signal }
+  const suffix = extraPath
+    ? `/${extraPath}.json`
+    : ".json";
+
+  const path = [
+    "catalog",
+    encodeURIComponent(type),
+    encodeURIComponent(catalogId)
+  ].join("/");
+
+  return aioGet(`${path}${suffix}`, options);
+}
+
+export function getMeta(type, id, options) {
+  return aioGet(
+    `meta/${encodeURIComponent(type)}/${encodeURIComponent(id)}.json`,
+    options
   );
 }
