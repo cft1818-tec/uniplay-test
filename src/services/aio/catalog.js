@@ -1,74 +1,67 @@
-const API_ROOT = "/api/aio";
+import { getCatalog } from "./client.js";
 
-export async function aioGet(path, { signal } = {}) {
-  const clean = String(path).replace(/^\/+/, "");
-
-  const response = await fetch(`${API_ROOT}/${clean}`, {
-    method: "GET",
-    headers: {
-      accept: "application/json"
-    },
-    signal
-  });
-
-  if (!response.ok) {
-    let message = `AIO request failed (${response.status})`;
-
-    try {
-      const body = await response.json();
-
-      if (body?.error) {
-        message = String(body.error);
-      } else if (body?.message) {
-        message = String(body.message);
-      }
-    } catch {
-      // Keep the HTTP error message when response is not JSON.
-    }
-
-    const error = new Error(message);
-    error.status = response.status;
-
-    throw error;
+export function getCatalogPage(
+  catalog,
+  skip = 0,
+  signal,
+  selectedExtras = {}
+) {
+  if (!catalog?.type || !catalog?.id) {
+    throw new Error("Invalid AIO catalog configuration.");
   }
 
-  return response.json();
-}
+  const extras = {};
+  const catalogExtras = Array.isArray(catalog.extra)
+    ? catalog.extra
+    : [];
 
-export function getManifest(options) {
-  return aioGet("manifest.json", options);
-}
+  for (const extra of catalogExtras) {
+    if (!extra?.name) continue;
 
-export function getCatalog(type, catalogId, extras = {}, options = {}) {
-  const pairs = Object.entries(extras).filter(
-    ([, value]) =>
-      value !== undefined &&
-      value !== null &&
-      value !== ""
+    if (extra.name === "skip") {
+      extras.skip = skip;
+      continue;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(
+      selectedExtras,
+      extra.name
+    )) {
+      extras[extra.name] = selectedExtras[extra.name];
+    } else if (extra.default !== undefined) {
+      extras[extra.name] = extra.default;
+    }
+  }
+
+  return getCatalog(
+    catalog.type,
+    catalog.id,
+    extras,
+    { signal }
   );
-
-  const extraPath = pairs
-    .map(([key, value]) => {
-      return `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`;
-    })
-    .join("&");
-
-  const suffix = extraPath
-    ? `/${extraPath}.json`
-    : ".json";
-
-  const path = [
-    "catalog",
-    encodeURIComponent(type),
-    encodeURIComponent(catalogId)
-  ].join("/");
-
-  return aioGet(`${path}${suffix}`, options);
 }
 
-export function getMeta(type, id, options) {
-  return aioGet(
-    `meta/${encodeURIComponent(type)}/${encodeURIComponent(id)}.json`,
-    options
+export function getSearchCatalog(type, query, signal) {
+  const idByType = {
+    movie: "search.movie",
+    series: "search.series",
+    "anime movie": "search.anime_movie",
+    "anime series": "search.anime_series"
+  };
+
+  const catalogId = idByType[type];
+
+  if (!catalogId) {
+    throw new Error(`Unsupported AIO search type: ${type}`);
+  }
+
+  return getCatalog(
+    type,
+    catalogId,
+    {
+      search: query,
+      skip: 0
+    },
+    { signal }
   );
 }
