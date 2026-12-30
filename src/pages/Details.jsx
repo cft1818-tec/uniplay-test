@@ -28,10 +28,25 @@ export default function Details() {
 
     fetchMetadata(type, id, controller.signal)
       .then(result => {
-        setMeta(result?.meta || null);
+        console.log("[UNIPLAY] AIO response:", result);
+
+        const metadata =
+          result?.meta ??
+          result?.data?.meta ??
+          null;
+
+        if (!metadata) {
+          console.error(
+            "[UNIPLAY] Invalid AIO response structure:",
+            result
+          );
+        }
+
+        setMeta(metadata);
       })
       .catch(err => {
         if (err.name !== "AbortError") {
+          console.error("[UNIPLAY] Metadata request failed:", err);
           setError(err.message);
         }
       })
@@ -67,14 +82,14 @@ export default function Details() {
     );
   }
 
-  const genres = meta.genres || [];
-  const videos = meta.videos || [];
+  const genres = Array.isArray(meta.genres) ? meta.genres : [];
+  const videos = Array.isArray(meta.videos) ? meta.videos : [];
 
   const seasons = [
     ...new Set(
       videos
         .map(video => video.season)
-        .filter(value => value !== undefined)
+        .filter(value => value !== undefined && value !== null)
     )
   ].sort((a, b) => a - b);
 
@@ -110,13 +125,13 @@ export default function Details() {
           <PosterImage
             className="detail-poster"
             src={meta.poster}
-            alt={meta.name}
+            alt={meta.name || "Poster"}
           />
 
           <div className="detail-copy">
 
             <span className="eyebrow">
-              {(meta.type || type).toUpperCase()} · AIO METADATA
+              {(meta.type || type || "CONTENT").toUpperCase()} · AIO METADATA
             </span>
 
             <h1>{meta.name || "Untitled"}</h1>
@@ -146,8 +161,8 @@ export default function Details() {
 
             {genres.length > 0 && (
               <div className="genre-list">
-                {genres.map(genre => (
-                  <span key={genre}>{genre}</span>
+                {genres.map((genre, index) => (
+                  <span key={`${genre}-${index}`}>{genre}</span>
                 ))}
               </div>
             )}
@@ -214,21 +229,24 @@ export default function Details() {
             </div>
 
             <div className="episode-preview">
-              {videos.slice(0, 12).map(video => (
-                <div className="episode-row" key={video.id}>
+              {videos.slice(0, 12).map((video, index) => (
+                <div
+                  className="episode-row"
+                  key={video.id || `${video.season}-${video.episode}-${index}`}
+                >
                   <div>
                     <b>
-                      {video.title || `Episode ${video.episode}`}
+                      {video.title || `Episode ${video.episode ?? index + 1}`}
                     </b>
 
                     <small>
-                      Season {video.season} · Episode {video.episode}
+                      Season {video.season ?? "—"} · Episode {video.episode ?? "—"}
                     </small>
                   </div>
 
                   <span>
                     {video.released
-                      ? video.released.slice(0, 10)
+                      ? String(video.released).slice(0, 10)
                       : ""}
                   </span>
                 </div>
