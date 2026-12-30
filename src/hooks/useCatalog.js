@@ -1,13 +1,14 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState
 } from "react";
 
 import { getCatalogPage } from "../services/aio/catalog.js";
 
-export default function useCatalog(catalog) {
+export default function useCatalog(catalog, selectedExtras = {}) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -19,15 +20,28 @@ export default function useCatalog(catalog) {
   const controllerRef = useRef(null);
   const requestIdRef = useRef(0);
 
+  const extrasKey = useMemo(
+    () => JSON.stringify(selectedExtras),
+    [selectedExtras]
+  );
+
+  const pageSize = Math.max(
+    1,
+    Number(catalog?.pageSize) || 25
+  );
+
   const load = useCallback(async (reset = false) => {
-    if (!catalog) return;
+    if (!catalog?.id || !catalog?.type) return;
+
     if (busyRef.current && !reset) return;
     if (!hasMoreRef.current && !reset) return;
 
     if (reset) {
       controllerRef.current?.abort();
+
       skipRef.current = 0;
       hasMoreRef.current = true;
+
       setItems([]);
       setHasMore(true);
     }
@@ -46,10 +60,15 @@ export default function useCatalog(catalog) {
       const result = await getCatalogPage(
         catalog,
         requestedSkip,
-        controller.signal
+        controller.signal,
+        JSON.parse(extrasKey)
       );
 
       if (requestId !== requestIdRef.current) return;
+
+      if (result?.error) {
+        throw new Error(String(result.error));
+      }
 
       const metas = Array.isArray(result?.metas)
         ? result.metas
@@ -76,9 +95,12 @@ export default function useCatalog(catalog) {
         return [...previous, ...unique];
       });
 
+      // AIO skip is based on the number of returned metadata items.
       skipRef.current = requestedSkip + metas.length;
 
-      const moreAvailable = metas.length > 0;
+      // Stop only when the returned page is shorter than pageSize.
+      const moreAvailable = metas.length >= pageSize;
+
       hasMoreRef.current = moreAvailable;
       setHasMore(moreAvailable);
 
@@ -95,14 +117,24 @@ export default function useCatalog(catalog) {
         setLoading(false);
       }
     }
-  }, [catalog]);
+  }, [
+    catalog,
+    extrasKey,
+    pageSize
+  ]);
 
   const loadMore = useCallback(() => {
-    load(false);
+    if (!busyRef.current && hasMoreRef.current) {
+      load(false);
+    }
   }, [load]);
 
   const retry = useCallback(() => {
-    load(items.length === 0);
+    if (items.length === 0) {
+      load(true);
+    } else {
+      load(false);
+    }
   }, [load, items.length]);
 
   useEffect(() => {
