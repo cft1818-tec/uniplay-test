@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { NavLink, Route, Routes, useLocation } from "react-router-dom";
+import {
+  NavLink,
+  Route,
+  Routes,
+  useLocation
+} from "react-router-dom";
+
 import {
   Clapperboard,
   Compass,
@@ -32,7 +38,6 @@ function Shell() {
 
   return (
     <div className="app-shell">
-
       <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         <div className="brand">
           <span className="brand-mark">
@@ -79,11 +84,10 @@ function Shell() {
       )}
 
       <main className="main-area">
-
         <header className="topbar">
           <button
             className="icon-button mobile-menu"
-            onClick={() => setMenuOpen(v => !v)}
+            onClick={() => setMenuOpen(value => !value)}
             aria-label="Toggle menu"
           >
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
@@ -120,7 +124,6 @@ function Shell() {
             Metadata powered by AIO · Suggestions powered by IMDb
           </span>
         </footer>
-
       </main>
 
       <nav className="mobile-bottom-nav">
@@ -138,7 +141,6 @@ function Shell() {
           </NavLink>
         ))}
       </nav>
-
     </div>
   );
 }
