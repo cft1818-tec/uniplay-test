@@ -15,26 +15,22 @@ export default function useCatalog(catalog) {
 
   const skipRef = useRef(0);
   const busyRef = useRef(false);
+  const hasMoreRef = useRef(true);
   const controllerRef = useRef(null);
   const requestIdRef = useRef(0);
 
   const load = useCallback(async (reset = false) => {
     if (!catalog) return;
+    if (busyRef.current && !reset) return;
+    if (!hasMoreRef.current && !reset) return;
 
-    // Prevent duplicate requests during normal scrolling.
-    if (!reset && busyRef.current) return;
-
-    // Cancel previous request when starting a fresh catalog load.
     if (reset) {
       controllerRef.current?.abort();
-      busyRef.current = false;
-
       skipRef.current = 0;
+      hasMoreRef.current = true;
       setItems([]);
       setHasMore(true);
     }
-
-    if (!reset && !hasMore) return;
 
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -53,7 +49,6 @@ export default function useCatalog(catalog) {
         controller.signal
       );
 
-      // Ignore responses from outdated requests.
       if (requestId !== requestIdRef.current) return;
 
       const metas = Array.isArray(result?.metas)
@@ -63,28 +58,30 @@ export default function useCatalog(catalog) {
       setItems(previous => {
         if (reset) return metas;
 
-        // Avoid duplicate IDs when pages overlap.
-        const existingIds = new Set(
-          previous.map(item => `${item.type || catalog.type}:${item.id}`)
+        const existing = new Set(
+          previous.map(item =>
+            `${item.type || catalog.type}:${item.id}`
+          )
         );
 
-        const newItems = metas.filter(item => {
+        const unique = metas.filter(item => {
           const key = `${item.type || catalog.type}:${item.id}`;
 
-          if (existingIds.has(key)) return false;
+          if (existing.has(key)) return false;
 
-          existingIds.add(key);
+          existing.add(key);
           return true;
         });
 
-        return [...previous, ...newItems];
+        return [...previous, ...unique];
       });
 
-      // Advance by the actual number of returned metadata items.
       skipRef.current = requestedSkip + metas.length;
 
-      // An empty response means pagination has ended.
-      setHasMore(metas.length > 0);
+      const moreAvailable = metas.length > 0;
+      hasMoreRef.current = moreAvailable;
+      setHasMore(moreAvailable);
+
     } catch (err) {
       if (
         err.name !== "AbortError" &&
@@ -98,13 +95,11 @@ export default function useCatalog(catalog) {
         setLoading(false);
       }
     }
-  }, [catalog, hasMore]);
+  }, [catalog]);
 
   const loadMore = useCallback(() => {
-    if (!busyRef.current && hasMore) {
-      load(false);
-    }
-  }, [load, hasMore]);
+    load(false);
+  }, [load]);
 
   const retry = useCallback(() => {
     load(items.length === 0);
