@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   Database,
-  Layers3,
-  Search
+  Layers3
 } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -22,36 +21,38 @@ export default function Home() {
     const controller = new AbortController();
 
     getManifest({ signal: controller.signal })
-      .then(setManifest)
+      .then(data => {
+        setManifest(data);
+        setError("");
+      })
       .catch(err => {
         if (err.name !== "AbortError") {
-          setError(err.message);
+          setError(err.message || "Could not load AIO manifest.");
         }
       });
 
     return () => controller.abort();
   }, []);
 
-  const catalogs = useMemo(
-    () =>
-      (manifest?.catalogs || [])
-        .filter(item => item.showInHome)
-        .slice(0, 9),
-    [manifest]
-  );
+  const catalogs = useMemo(() => {
+    return (manifest?.catalogs || []).filter(
+      item => item.showInHome === true
+    );
+  }, [manifest]);
 
-  const featured =
-    catalogs.find(item => item.id === "tmdb.trending_movie") ||
-    catalogs[0];
+  const featured = useMemo(() => {
+    return (
+      catalogs.find(item => item.id === "tmdb.trending_movie") ||
+      catalogs[0] ||
+      null
+    );
+  }, [catalogs]);
 
   return (
     <div className="home-page">
-
       <section className="welcome-line">
         <div>
-          <span className="eyebrow">
-            YOUR CONTENT UNIVERSE
-          </span>
+          <span className="eyebrow">YOUR CONTENT UNIVERSE</span>
 
           <h2>
             Discover something <em>great.</em>
@@ -62,10 +63,7 @@ export default function Home() {
           </p>
         </div>
 
-        <Link
-          to="/testing"
-          className="quiet-link"
-        >
+        <Link to="/testing" className="quiet-link">
           <Database size={15} />
           Provider status
           <ArrowRight size={14} />
@@ -83,15 +81,15 @@ export default function Home() {
         </div>
       )}
 
-      {featured && (
-        <HeroFromCatalog catalog={featured} />
-      )}
-
       {!manifest && !error && (
         <div className="hero hero-loading">
           <div className="loading-pulse" />
           Loading AIO catalogs…
         </div>
+      )}
+
+      {featured && (
+        <HeroFromCatalog catalog={featured} />
       )}
 
       {catalogs.map(catalog => (
@@ -101,13 +99,18 @@ export default function Home() {
         />
       ))}
 
-      {manifest && (
-        <div className="home-footnote">
-          <Layers3 size={16} />
-          Showing catalogs declared by AIO manifest v{manifest.version}
+      {manifest && catalogs.length === 0 && (
+        <div className="error-banner">
+          No Home Catalogs were declared by the AIO manifest.
         </div>
       )}
 
+      {manifest && (
+        <div className="home-footnote">
+          <Layers3 size={16} />
+          Showing {catalogs.length} Home Catalogs · AIO v{manifest.version}
+        </div>
+      )}
     </div>
   );
 }
@@ -118,16 +121,17 @@ function HeroFromCatalog({ catalog }) {
   useEffect(() => {
     const controller = new AbortController();
 
+    setItem(null);
+
     getCatalogPage(catalog, 0, controller.signal)
       .then(data => {
-        setItem(data?.metas?.[0] || null);
+        if (!controller.signal.aborted) {
+          setItem(data?.metas?.[0] || null);
+        }
       })
       .catch(err => {
         if (err.name !== "AbortError") {
-          console.error(
-            "[UNIPLAY] Hero catalog error:",
-            err
-          );
+          console.error("[UNIPLAY] Hero catalog error:", err);
         }
       });
 
