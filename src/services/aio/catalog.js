@@ -2,12 +2,27 @@ import { getCatalog } from "./client.js";
 
 export function getCatalogPage(catalog, skip = 0, signal) {
   const extras = {};
-  for (const extra of catalog.extra || []) {
-    if (extra.name === "skip") extras.skip = skip;
-    else if (extra.default !== undefined) extras[extra.name] = extra.default;
+
+  const catalogExtras = Array.isArray(catalog?.extra)
+    ? catalog.extra
+    : [];
+
+  for (const extra of catalogExtras) {
+    if (!extra?.name) continue;
+
+    if (extra.name === "skip") {
+      extras.skip = skip;
+    } else if (extra.default !== undefined) {
+      extras[extra.name] = extra.default;
+    }
   }
-  if (!("skip" in extras) && (catalog.extra || []).some(item => item.name === "skip")) extras.skip = skip;
-  return getCatalog(catalog.type, catalog.id, extras, { signal });
+
+  return getCatalog(
+    catalog.type,
+    catalog.id,
+    extras,
+    { signal }
+  );
 }
 
 export function getSearchCatalog(type, query, signal) {
@@ -17,7 +32,20 @@ export function getSearchCatalog(type, query, signal) {
     "anime movie": "search.anime_movie",
     "anime series": "search.anime_series"
   };
+
   const catalogId = idByType[type];
-  if (!catalogId) throw new Error(`Unsupported AIO search type: ${type}`);
-  return getCatalog(type, catalogId, { search: query, skip: 0 }, { signal });
+
+  if (!catalogId) {
+    throw new Error(`Unsupported AIO search type: ${type}`);
+  }
+
+  return getCatalog(
+    type,
+    catalogId,
+    {
+      search: query,
+      skip: 0
+    },
+    { signal }
+  );
 }
