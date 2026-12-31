@@ -1,0 +1,149 @@
+.welcome-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  margin: 7px 0 24px;
+  gap: 20px;
+}
+
+.welcome-line h2 {
+  font: 800 clamp(25px,3vw,38px) Manrope;
+  margin: 7px 0 6px;
+  letter-spacing: -1.5px;
+}
+
+.welcome-line h2 em {
+  font-style: normal;
+  color: #f0444d;
+}
+
+.welcome-line p,
+.page-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.quiet-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #c6c8cf;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid var(--line);
+  padding: 10px 13px;
+  border-radius: 8px;
+}
+
+.quiet-link:hover {
+  border-color: #ffffff30;
+  color: white;
+}
+
+/* General hero */
+
+.hero {
+  height: clamp(300px,35vw,440px);
+  min-height: 300px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 13px;
+  background: radial-gradient(ellipse at 75% 35%,#3b2024 0%,#17151a 35%,#0d0f14 75%);
+  background-size: cover;
+  background-position: center 35%;
+  display: flex;
+  align-items: center;
+  margin-bottom: 35px;
+  border: 1px solid #ffffff0b;
+}
+
+.hero:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg,#08090c 0%,transparent 28%);
+  pointer-events: none;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  padding: 35px 5%;
+  max-width: 590px;
+}
+
+.hero-kicker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #ff737a;
+  font-size: 9px;
+  letter-spacing: 1.6px;
+  font-weight: 800;
+}
+
+.hero h1 {
+  font: 800 clamp(31px,4.3vw,55px)/1.08 Manrope;
+  letter-spacing: -2.2px;
+  margin: 17px 0 12px;
+  max-width: 550px;
+}
+
+.hero p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #d0d0d3;
+  max-width: 440px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.hero-meta {
+  display: flex;
+  gap: 15px;
+  color: #aeb2bb;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin: 17px 0;
+}
+
+.primary-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  background: var(--accent);
+  color: white;
+  padding: 11px 16px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 6px 22px #e5091430;
+}
+
+.primary-button:hover {
+  background: #f3212b;
+}
+
+.hero-index {
+  position: absolute;
+  right: 25px;
+  bottom: 22px;
+  z-index: 2;
+  font: 800 22px Manrope;
+  color: #fff;
+}
+
+.hero-index span {
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #b4b5bb;
+}
+
+.hero-preload {
+  display: none;
+}
