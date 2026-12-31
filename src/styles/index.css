@@ -2013,3 +2013,22 @@ a {
     transition: none;
   }
 }
+/* =========================================
+   AUTOMATIC CATALOG FILTER FALLBACK
+========================================= */
+
+.catalog-fallback-notice {
+  margin: 10px 0 14px;
+  padding: 10px 13px;
+  border-left: 3px solid #3b9b72;
+  border-radius: 5px;
+  background: rgba(59, 155, 114, 0.09);
+  color: var(--text-muted, #aaa);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.catalog-fallback-notice span {
+  color: var(--text, #fff);
+  font-weight: 700;
+}
