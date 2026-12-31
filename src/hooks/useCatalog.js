@@ -8,17 +8,38 @@ import {
 
 import { getCatalogPage } from "../services/aio/catalog.js";
 
+function getCountryFilter(catalog) {
+  if (catalog?.id !== "tmdb.airing_today_series") {
+    return null;
+  }
+
+  const extras = Array.isArray(catalog.extra)
+    ? catalog.extra
+    : [];
+
+  return extras.find(extra =>
+    extra?.name === "country" &&
+    Array.isArray(extra.options) &&
+    extra.options.length > 0
+  ) || null;
+}
+
 export default function useCatalog(catalog, selectedExtras = {}) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [hasMore, setHasMore] = useState(true);
 
+  const [activeExtras, setActiveExtras] = useState(selectedExtras);
+  const [fallbackNotice, setFallbackNotice] = useState("");
+  const [fallbackExhausted, setFallbackExhausted] = useState(false);
+
   const skipRef = useRef(0);
   const busyRef = useRef(false);
   const hasMoreRef = useRef(true);
   const controllerRef = useRef(null);
   const requestIdRef = useRef(0);
+  const activeExtrasRef = useRef(selectedExtras);
 
   const extrasKey = useMemo(
     () => JSON.stringify(selectedExtras),
@@ -44,6 +65,12 @@ export default function useCatalog(catalog, selectedExtras = {}) {
 
       setItems([]);
       setHasMore(true);
+      setError("");
+      setFallbackNotice("");
+      setFallbackExhausted(false);
+
+      activeExtrasRef.current = JSON.parse(extrasKey);
+      setActiveExtras(activeExtrasRef.current);
     }
 
     const controller = new AbortController();
@@ -57,11 +84,15 @@ export default function useCatalog(catalog, selectedExtras = {}) {
     setError("");
 
     try {
-      const result = await getCatalogPage(
+      let requestExtras = reset
+        ? JSON.parse(extrasKey)
+        : { ...activeExtrasRef.current };
+
+      let result = await getCatalogPage(
         catalog,
         requestedSkip,
         controller.signal,
-        JSON.parse(extrasKey)
+        requestExtras
       );
 
       if (requestId !== requestIdRef.current) return;
@@ -70,9 +101,84 @@ export default function useCatalog(catalog, selectedExtras = {}) {
         throw new Error(String(result.error));
       }
 
-      const metas = Array.isArray(result?.metas)
+      let metas = Array.isArray(result?.metas)
         ? result.metas
         : [];
+
+      /*
+       * Automatic country fallback:
+       * Only runs on the first page of Airing Today
+       * when the selected country returns zero items.
+       */
+
+      if (reset && metas.length === 0) {
+        const countryFilter = getCountryFilter(catalog);
+
+        if (countryFilter) {
+          const countryName = countryFilter.name;
+          const originalCountry = requestExtras[countryName];
+
+          const otherCountries = countryFilter.options.filter(
+            country => country !== originalCountry
+          );
+
+          let foundCountry = false;
+
+          for (const country of otherCountries) {
+            if (
+              controller.signal.aborted ||
+              requestId !== requestIdRef.current
+            ) {
+              return;
+            }
+
+            const fallbackExtras = {
+              ...requestExtras,
+              [countryName]: country
+            };
+
+            const fallbackResult = await getCatalogPage(
+              catalog,
+              0,
+              controller.signal,
+              fallbackExtras
+            );
+
+            if (requestId !== requestIdRef.current) return;
+
+            if (fallbackResult?.error) {
+              throw new Error(String(fallbackResult.error));
+            }
+
+            const fallbackMetas = Array.isArray(
+              fallbackResult?.metas
+            )
+              ? fallbackResult.metas
+              : [];
+
+            if (fallbackMetas.length > 0) {
+              metas = fallbackMetas;
+              requestExtras = fallbackExtras;
+              foundCountry = true;
+
+              setFallbackNotice(
+                `No results for ${originalCountry}. Automatically showing ${country} results.`
+              );
+
+              break;
+            }
+          }
+
+          if (!foundCountry) {
+            setFallbackExhausted(true);
+          }
+        }
+      }
+
+      if (requestId !== requestIdRef.current) return;
+
+      activeExtrasRef.current = requestExtras;
+      setActiveExtras(requestExtras);
 
       setItems(previous => {
         if (reset) return metas;
@@ -95,10 +201,8 @@ export default function useCatalog(catalog, selectedExtras = {}) {
         return [...previous, ...unique];
       });
 
-      // AIO skip is based on the number of returned metadata items.
       skipRef.current = requestedSkip + metas.length;
 
-      // Stop only when the returned page is shorter than pageSize.
       const moreAvailable = metas.length >= pageSize;
 
       hasMoreRef.current = moreAvailable;
@@ -153,6 +257,9 @@ export default function useCatalog(catalog, selectedExtras = {}) {
     error,
     hasMore,
     loadMore,
-    retry
+    retry,
+    activeExtras,
+    fallbackNotice,
+    fallbackExhausted
   };
 }
