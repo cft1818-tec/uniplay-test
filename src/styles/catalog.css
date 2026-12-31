@@ -7,11 +7,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 14px;
 }
 
 .section-heading h2 {
-  font: 700 17px Manrope;
+  font: 700 17px Manrope, sans-serif;
   margin: 3px 0 0;
   letter-spacing: -.3px;
 }
@@ -22,7 +23,9 @@
   color: var(--muted);
 }
 
-/* Horizontal catalog strip */
+/* =========================================
+   HORIZONTAL CATALOG STRIP
+========================================= */
 
 .card-strip {
   display: flex;
@@ -42,7 +45,22 @@
   scroll-behavior: smooth;
 }
 
-/* Content cards */
+.card-strip::-webkit-scrollbar {
+  height: 4px;
+}
+
+.card-strip::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.card-strip::-webkit-scrollbar-thumb {
+  background: #343741;
+  border-radius: 10px;
+}
+
+/* =========================================
+   CONTENT CARDS
+========================================= */
 
 .content-card {
   display: block;
@@ -53,9 +71,7 @@
   --edge-intensity: 0;
   --motion-blur: 0px;
 
-  opacity: calc(
-    1 - var(--edge-intensity) * 0.28
-  );
+  opacity: calc(1 - var(--edge-intensity) * 0.28);
 
   transform: translate3d(
     0,
@@ -127,10 +143,13 @@
   color: var(--muted);
 }
 
-/* Loading skeleton */
+/* =========================================
+   LOADING SKELETON
+========================================= */
 
 .card-skeleton {
   flex: 0 0 clamp(116px, 12vw, 158px);
+  min-width: 0;
 
   aspect-ratio: 2 / 3;
   border-radius: 8px;
@@ -146,10 +165,13 @@
   animation: shimmer 1.5s infinite;
 }
 
-/* Infinite scroll sentinel */
+/* =========================================
+   INFINITE SCROLL SENTINEL
+========================================= */
 
 .scroll-sentinel {
   flex: 0 0 24px;
+  min-width: 24px;
 
   display: grid;
   place-items: center;
@@ -157,7 +179,9 @@
   color: #888;
 }
 
-/* Catalog filters */
+/* =========================================
+   CATALOG FILTERS
+========================================= */
 
 .catalog-filters {
   display: flex;
@@ -302,7 +326,9 @@
   text-align: center;
 }
 
-/* Automatic fallback notice */
+/* =========================================
+   AUTOMATIC FALLBACK NOTICE
+========================================= */
 
 .catalog-fallback-notice {
   margin: 10px 0 14px;
@@ -328,6 +354,9 @@
 ========================================= */
 
 .related-items-section {
+  width: 100%;
+  min-width: 0;
+
   margin-top: 36px;
   margin-bottom: 33px;
 }
@@ -336,24 +365,52 @@
   margin-bottom: 14px;
 }
 
+.related-items-section .section-heading h2 {
+  min-width: 0;
+}
+
 .related-items-section .section-arrow {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
+
+/* Related horizontal strip */
 
 .related-items-strip {
+  display: flex;
+
+  overflow-x: auto;
+  overflow-y: hidden;
+
   scroll-behavior: smooth;
+  overscroll-behavior-inline: contain;
+
+  -webkit-overflow-scrolling: touch;
 }
+
+/* Related loading skeleton */
 
 .related-items-skeleton-strip {
+  display: flex;
+  gap: 13px;
+
+  overflow: hidden;
+
   scroll-behavior: smooth;
 }
 
-/* Related Items error spacing */
+/* Related errors */
 
 .related-items-section .inline-error {
   margin: 10px 0;
+}
+
+/* Related empty/end message */
+
+.related-items-section .catalog-empty {
+  margin-top: 8px;
 }
 
 /* =========================================
@@ -361,7 +418,9 @@
 ========================================= */
 
 @media (prefers-reduced-motion: reduce) {
-  .card-strip {
+  .card-strip,
+  .related-items-strip,
+  .related-items-skeleton-strip {
     scroll-behavior: auto;
   }
 
@@ -377,5 +436,29 @@
 
   .card-skeleton {
     animation: none !important;
+  }
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 600px) {
+  .catalog-section {
+    margin-bottom: 28px;
+  }
+
+  .related-items-section {
+    margin-top: 30px;
+    margin-bottom: 28px;
+  }
+
+  .card-strip {
+    gap: 11px;
+  }
+
+  .content-card,
+  .card-skeleton {
+    flex-basis: clamp(108px, 32vw, 132px);
   }
 }
