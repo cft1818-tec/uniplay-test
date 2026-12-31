@@ -1,6 +1,6 @@
 
 /* =========================================
-   UNIPLAY — CINEMATIC HERO SLIDER
+   UNIPLAY — REFINED CINEMATIC HERO SLIDER
 ========================================= */
 
 .hero-slider {
@@ -33,70 +33,62 @@
   display: block;
   width: 100%;
   height: 100%;
+
   object-fit: cover;
   object-position: center 30%;
-  will-change: opacity, filter, transform;
+
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+
+  transform-origin: center center;
 }
 
-/*
- * New image:
- * Blur + Fade + Y movement + subtle zoom.
- */
+/* New backdrop */
 
 .hero-backdrop-in {
   z-index: 2;
 
-  animation: heroBackdropIn 2.8s
+  animation: heroBackdropIn 2.3s
     cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/*
- * Previous image:
- * Smoothly fades out while the new image appears.
- */
+/* Previous backdrop */
 
 .hero-backdrop-out {
   z-index: 1;
 
-  animation: heroBackdropOut 2.8s
+  animation: heroBackdropOut 2.3s
     cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* =========================================
    BACKDROP ANIMATION
+   Minimal blur, smooth fade and subtle Y move
 ========================================= */
 
 @keyframes heroBackdropIn {
   0% {
     opacity: 0;
-    filter: blur(16px) brightness(0.72);
-    transform: translateY(18px) scale(1.055);
-  }
-
-  45% {
-    opacity: 0.75;
-    filter: blur(7px) brightness(0.80);
-    transform: translateY(8px) scale(1.035);
+    filter: brightness(0.85);
+    transform: translate3d(0, 7px, 0);
   }
 
   100% {
     opacity: 1;
-    filter: blur(0) brightness(0.85);
-    transform: translateY(0) scale(1);
+    filter: brightness(0.85);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes heroBackdropOut {
   0% {
     opacity: 1;
-    filter: blur(0) brightness(0.85);
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 
   100% {
     opacity: 0;
-    filter: blur(9px) brightness(0.72);
-    transform: translateY(-12px) scale(1.025);
+    transform: translate3d(0, -4px, 0);
   }
 }
 
@@ -160,7 +152,7 @@
 }
 
 /* =========================================
-   CONTENT ANIMATION
+   CONTENT ENTRANCE ANIMATION
 ========================================= */
 
 .hero-eyebrow,
@@ -169,49 +161,44 @@
 .hero-synopsis,
 .hero-watch-button {
   opacity: 0;
-  will-change: opacity, filter, transform;
+
+  will-change: opacity, transform;
 
   animation-name: heroElementEnter;
-  animation-duration: 2.8s;
+  animation-duration: 2.1s;
+
   animation-timing-function:
     cubic-bezier(0.22, 1, 0.36, 1);
+
   animation-fill-mode: forwards;
 }
 
 .hero-eyebrow {
-  animation-delay: 100ms;
+  animation-delay: 80ms;
 }
 
 .hero-title-logo,
 .hero-title {
-  animation-delay: 300ms;
+  animation-delay: 180ms;
 }
 
 .hero-synopsis {
-  animation-delay: 500ms;
+  animation-delay: 320ms;
 }
 
 .hero-watch-button {
-  animation-delay: 700ms;
+  animation-delay: 450ms;
 }
 
 @keyframes heroElementEnter {
   0% {
     opacity: 0;
-    filter: blur(10px);
-    transform: translateY(24px);
-  }
-
-  45% {
-    opacity: 0.65;
-    filter: blur(3px);
-    transform: translateY(9px);
+    transform: translate3d(0, 12px, 0);
   }
 
   100% {
     opacity: 1;
-    filter: blur(0);
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -317,8 +304,8 @@
   text-decoration: none;
 
   transition:
-    background 250ms ease,
-    transform 250ms ease;
+    background 220ms ease,
+    transform 220ms ease;
 }
 
 .hero-watch-button:hover {
@@ -358,15 +345,15 @@
   backdrop-filter: blur(12px);
 
   transition:
-    background 250ms ease,
-    border-color 250ms ease,
-    transform 250ms ease;
+    background 220ms ease,
+    border-color 220ms ease,
+    transform 220ms ease;
 }
 
 .hero-arrow:hover {
   background: rgba(255, 255, 255, 0.2);
   border-color: rgba(255, 255, 255, 0.65);
-  transform: scale(1.06);
+  transform: scale(1.05);
 }
 
 /* =========================================
@@ -397,8 +384,8 @@
   cursor: pointer;
 
   transition:
-    width 350ms ease,
-    background 350ms ease;
+    width 300ms ease,
+    background 300ms ease;
 }
 
 .hero-indicator.active {
