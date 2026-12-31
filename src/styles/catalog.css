@@ -224,3 +224,37 @@
   color: #fff;
   font-weight: 700;
 }
+/* Horizontal card edge motion */
+.card-strip {
+  scroll-behavior: smooth;
+  isolation: isolate;
+}
+
+.content-card {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity .28s ease,
+    transform .28s ease;
+  will-change: opacity, transform;
+}
+
+.content-card.is-edge-left,
+.content-card.is-edge-right {
+  opacity: .76;
+  transform: translateY(5px);
+}
+
+.content-card.is-edge-left .poster-frame,
+.content-card.is-edge-right .poster-frame {
+  overflow: hidden;
+}
+
+/* Avoid motion for users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .content-card {
+    transition: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}
