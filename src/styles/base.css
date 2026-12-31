@@ -52,3 +52,24 @@ a {
   background: #a40e18;
   color: white;
 }
+/* Remove unwanted mobile tap highlight */
+a,
+button,
+[role="button"],
+input,
+select,
+textarea,
+.content-card {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Keep keyboard accessibility */
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
