@@ -1,3 +1,4 @@
+
 import { useEffect } from "react";
 
 export default function useInfiniteScroll(
@@ -12,10 +13,21 @@ export default function useInfiniteScroll(
 
     const root = node.closest(".card-strip");
 
+    let triggered = false;
+
     const observer = new IntersectionObserver(
       entries => {
-        if (entries.some(entry => entry.isIntersecting)) {
+        const isVisible = entries.some(
+          entry => entry.isIntersecting
+        );
+
+        if (isVisible && !triggered) {
+          triggered = true;
           onReachEnd();
+        }
+
+        if (!isVisible) {
+          triggered = false;
         }
       },
       {
@@ -27,6 +39,8 @@ export default function useInfiniteScroll(
 
     observer.observe(node);
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+    };
   }, [ref, onReachEnd, enabled]);
 }
