@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   AlertCircle,
@@ -13,14 +13,56 @@ import {
   getHeroDetailsUrl
 } from "../../services/hero.js";
 
+/*
+ * Image preload cache.
+ * Once an image is loaded, it can be reused without
+ * downloading it again during slide navigation.
+ */
+const imageCache = new Map();
+
+function preloadImage(url) {
+  if (!url) return Promise.resolve(false);
+
+  if (imageCache.has(url)) {
+    return imageCache.get(url);
+  }
+
+  const promise = new Promise(resolve => {
+    const image = new Image();
+
+    image.onload = () => resolve(true);
+    image.onerror = () => resolve(false);
+
+    image.src = url;
+
+    if (image.complete) {
+      resolve(image.naturalWidth > 0);
+    }
+  });
+
+  imageCache.set(url, promise);
+
+  return promise;
+}
+
 export default function HeroSlider() {
   const [items, setItems] = useState([]);
   const [activeIndex, setActiveIndex] = useState(0);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
   const [logoFailed, setLogoFailed] = useState(false);
 
-  // Fetch Hero API.
+  // Background image layers.
+  const [currentBackdrop, setCurrentBackdrop] = useState("");
+  const [previousBackdrop, setPreviousBackdrop] = useState("");
+
+  const currentBackdropRef = useRef("");
+  const transitionLock = useRef(false);
+  const cleanupTimer = useRef(null);
+
+  // Fetch Hero API and preload first backdrop.
   useEffect(() => {
     const controller = new AbortController();
 
@@ -35,10 +77,37 @@ export default function HeroSlider() {
 
         if (controller.signal.aborted) return;
 
+        if (!data.length) {
+          setItems([]);
+          return;
+        }
+
+        const firstBackdrop = data[0]?.backdrop || "";
+
+        if (firstBackdrop) {
+          await preloadImage(firstBackdrop);
+        }
+
+        if (controller.signal.aborted) return;
+
+        currentBackdropRef.current = firstBackdrop;
+
+        setCurrentBackdrop(firstBackdrop);
+        setPreviousBackdrop("");
         setItems(data);
         setActiveIndex(0);
+
+        // Start preloading the next slide in the background.
+        const nextBackdrop = data[1]?.backdrop;
+
+        if (nextBackdrop) {
+          preloadImage(nextBackdrop);
+        }
       } catch (err) {
-        if (err.name !== "AbortError") {
+        if (
+          err.name !== "AbortError" &&
+          !controller.signal.aborted
+        ) {
           setError(
             err.message || "Could not load Hero items."
           );
@@ -52,46 +121,113 @@ export default function HeroSlider() {
 
     loadHero();
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+
+      if (cleanupTimer.current) {
+        clearTimeout(cleanupTimer.current);
+      }
+    };
   }, []);
 
-  // Automatic slide change: exactly every 5 seconds.
-  // Six items complete one round in 30 seconds.
+  // Change slide only after the target backdrop is preloaded.
+  const changeSlide = useCallback(async index => {
+    if (
+      transitionLock.current ||
+      !items.length ||
+      index === activeIndex
+    ) {
+      return;
+    }
+
+    const target = items[index];
+
+    if (!target) return;
+
+    transitionLock.current = true;
+
+    try {
+      const nextBackdrop = target.backdrop || "";
+
+      // Wait for the next image before changing the slide.
+      const imageReady = nextBackdrop
+        ? await preloadImage(nextBackdrop)
+        : true;
+
+      // Avoid replacing a working background with a broken image.
+      if (nextBackdrop && !imageReady) {
+        setActiveIndex(index);
+        setLogoFailed(false);
+        return;
+      }
+
+      // Save the outgoing background for crossfade.
+      const outgoingBackdrop = currentBackdropRef.current;
+
+      if (cleanupTimer.current) {
+        clearTimeout(cleanupTimer.current);
+      }
+
+      setPreviousBackdrop(outgoingBackdrop);
+      setCurrentBackdrop(nextBackdrop);
+
+      currentBackdropRef.current = nextBackdrop;
+
+      // Update slide content after image preload.
+      setActiveIndex(index);
+      setLogoFailed(false);
+
+      // Remove the outgoing image after the animation.
+      cleanupTimer.current = setTimeout(() => {
+        setPreviousBackdrop("");
+      }, 3000);
+    } finally {
+      transitionLock.current = false;
+    }
+  }, [items, activeIndex]);
+
+  // Automatically preload the upcoming slide.
   useEffect(() => {
     if (items.length <= 1) return;
 
-    const interval = setInterval(() => {
-      setActiveIndex(current =>
-        (current + 1) % items.length
-      );
-    }, 5000);
+    const nextIndex = (activeIndex + 1) % items.length;
+    const nextBackdrop = items[nextIndex]?.backdrop;
 
-    return () => clearInterval(interval);
-  }, [items.length]);
+    if (nextBackdrop) {
+      preloadImage(nextBackdrop);
+    }
+  }, [activeIndex, items]);
 
-  // Reset logo fallback whenever the active slide changes.
+  // Automatic slide duration: 8 seconds.
   useEffect(() => {
-    setLogoFailed(false);
-  }, [activeIndex]);
+    if (items.length <= 1) return;
+
+    const timer = setTimeout(() => {
+      const nextIndex = (activeIndex + 1) % items.length;
+      changeSlide(nextIndex);
+    }, 8000);
+
+    return () => clearTimeout(timer);
+  }, [activeIndex, items.length, changeSlide]);
 
   function showNext() {
     if (items.length <= 1) return;
 
-    setActiveIndex(current =>
-      (current + 1) % items.length
-    );
+    const nextIndex = (activeIndex + 1) % items.length;
+    changeSlide(nextIndex);
   }
 
   function showPrevious() {
     if (items.length <= 1) return;
 
-    setActiveIndex(current =>
-      (current - 1 + items.length) % items.length
-    );
+    const previousIndex =
+      (activeIndex - 1 + items.length) % items.length;
+
+    changeSlide(previousIndex);
   }
 
   function showSlide(index) {
-    setActiveIndex(index);
+    changeSlide(index);
   }
 
   if (loading) {
@@ -127,28 +263,43 @@ export default function HeroSlider() {
 
   return (
     <section className="hero-slider">
-      {/* Background */}
+
+      {/* Cinematic dual-layer background */}
       <div className="hero-slider-background">
-        {item.backdrop && (
+
+        {previousBackdrop && (
           <img
-            key={`${activeIndex}-${item.backdrop}`}
-            className="hero-backdrop hero-backdrop-enter"
-            src={item.backdrop}
+            key={`previous-${previousBackdrop}`}
+            className="hero-backdrop hero-backdrop-out"
+            src={previousBackdrop}
+            alt=""
+            aria-hidden="true"
+          />
+        )}
+
+        {currentBackdrop && (
+          <img
+            key={`current-${currentBackdrop}`}
+            className="hero-backdrop hero-backdrop-in"
+            src={currentBackdrop}
             alt=""
             fetchPriority="high"
+            decoding="async"
           />
         )}
 
         <div className="hero-backdrop-overlay" />
         <div className="hero-bottom-gradient" />
+
       </div>
 
-      {/* Slide content */}
+      {/* Animated slide content */}
       <div
         className="hero-slider-content"
         key={`content-${activeIndex}`}
       >
         <div className="hero-content-inner">
+
           <div className="hero-eyebrow">
             <span className="hero-live-dot" />
             FEATURED ON UNIPLAY
@@ -182,13 +333,15 @@ export default function HeroSlider() {
               Explore Details
             </a>
           )}
+
         </div>
       </div>
 
-      {/* Previous / Next */}
+      {/* Navigation */}
       {items.length > 1 && (
         <>
           <div className="hero-slider-controls">
+
             <button
               type="button"
               className="hero-arrow"
@@ -206,9 +359,10 @@ export default function HeroSlider() {
             >
               <ChevronRight size={21} />
             </button>
+
           </div>
 
-          {/* Slide indicators */}
+          {/* Indicators */}
           <div className="hero-indicators">
             {items.map((_, index) => (
               <button
@@ -228,7 +382,7 @@ export default function HeroSlider() {
             ))}
           </div>
 
-          {/* Counter */}
+          {/* Slide counter */}
           <div className="hero-slide-counter">
             <span>
               {String(activeIndex + 1).padStart(2, "0")}
@@ -242,6 +396,7 @@ export default function HeroSlider() {
           </div>
         </>
       )}
+
     </section>
   );
 }
