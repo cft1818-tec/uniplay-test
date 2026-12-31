@@ -39,6 +39,10 @@ function getCountryFilter(catalog) {
   }) || null;
 }
 
+function getItemKey(item, fallbackType) {
+  return `${item.type || fallbackType}:${item.id}`;
+}
+
 export default function useCatalog(catalog, selectedExtras = {}) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -49,6 +53,7 @@ export default function useCatalog(catalog, selectedExtras = {}) {
   const [fallbackNotice, setFallbackNotice] = useState("");
   const [fallbackExhausted, setFallbackExhausted] = useState(false);
 
+  const itemsRef = useRef([]);
   const skipRef = useRef(0);
   const busyRef = useRef(false);
   const hasMoreRef = useRef(true);
@@ -59,11 +64,6 @@ export default function useCatalog(catalog, selectedExtras = {}) {
   const extrasKey = useMemo(
     () => JSON.stringify(selectedExtras),
     [selectedExtras]
-  );
-
-  const pageSize = Math.max(
-    1,
-    Number(catalog?.pageSize) || 25
   );
 
   const load = useCallback(async (reset = false) => {
@@ -77,6 +77,7 @@ export default function useCatalog(catalog, selectedExtras = {}) {
 
       skipRef.current = 0;
       hasMoreRef.current = true;
+      itemsRef.current = [];
 
       setItems([]);
       setHasMore(true);
@@ -127,9 +128,7 @@ export default function useCatalog(catalog, selectedExtras = {}) {
         ? result.metas
         : [];
 
-      // Automatic Country fallback.
-      // Only runs on the first page when no results are returned.
-
+      // Automatic country fallback.
       if (reset && metas.length === 0) {
         const countryFilter = getCountryFilter(catalog);
 
@@ -171,9 +170,7 @@ export default function useCatalog(catalog, selectedExtras = {}) {
             }
 
             if (fallbackResult?.error) {
-              throw new Error(
-                String(fallbackResult.error)
-              );
+              throw new Error(String(fallbackResult.error));
             }
 
             const fallbackMetas = Array.isArray(
@@ -208,38 +205,53 @@ export default function useCatalog(catalog, selectedExtras = {}) {
         return;
       }
 
-      // Keep the successful fallback Country active.
       activeExtrasRef.current = requestExtras;
       setActiveExtras({ ...requestExtras });
 
-      setItems(previous => {
-        if (reset) {
-          return metas;
+      // Remove invalid entries and duplicate IDs.
+      const existing = new Set(
+        reset
+          ? []
+          : itemsRef.current.map(item =>
+              getItemKey(item, catalog.type)
+            )
+      );
+
+      const uniqueMetas = [];
+
+      for (const item of metas) {
+        if (
+          !item ||
+          item.id === undefined ||
+          item.id === null ||
+          item.id === ""
+        ) {
+          continue;
         }
 
-        const existing = new Set(
-          previous.map(item =>
-            `${item.type || catalog.type}:${item.id}`
-          )
-        );
+        const key = getItemKey(item, catalog.type);
 
-        const unique = metas.filter(item => {
-          const key = `${item.type || catalog.type}:${item.id}`;
+        if (existing.has(key)) continue;
 
-          if (existing.has(key)) {
-            return false;
-          }
+        existing.add(key);
+        uniqueMetas.push(item);
+      }
 
-          existing.add(key);
-          return true;
-        });
+      const nextItems = reset
+        ? uniqueMetas
+        : [...itemsRef.current, ...uniqueMetas];
 
-        return [...previous, ...unique];
-      });
+      itemsRef.current = nextItems;
+      setItems(nextItems);
 
+      // Advance by the actual number returned by AIO.
       skipRef.current = requestedSkip + metas.length;
 
-      const moreAvailable = metas.length >= pageSize;
+      // AIO does not provide a reliable total count.
+      // Continue while the API returns new content.
+      const moreAvailable =
+        metas.length > 0 &&
+        uniqueMetas.length > 0;
 
       hasMoreRef.current = moreAvailable;
       setHasMore(moreAvailable);
@@ -259,11 +271,7 @@ export default function useCatalog(catalog, selectedExtras = {}) {
         setLoading(false);
       }
     }
-  }, [
-    catalog,
-    extrasKey,
-    pageSize
-  ]);
+  }, [catalog, extrasKey]);
 
   const loadMore = useCallback(() => {
     if (
@@ -275,12 +283,12 @@ export default function useCatalog(catalog, selectedExtras = {}) {
   }, [load]);
 
   const retry = useCallback(() => {
-    if (items.length === 0) {
+    if (itemsRef.current.length === 0) {
       load(true);
     } else {
       load(false);
     }
-  }, [load, items.length]);
+  }, [load]);
 
   useEffect(() => {
     load(true);
