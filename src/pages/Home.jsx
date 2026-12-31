@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -12,6 +13,7 @@ import { getManifest } from "../services/aio/client.js";
 
 import HeroSlider from "../components/common/HeroSlider.jsx";
 import ContentRow from "../components/common/ContentRow.jsx";
+import FeaturedItems from "../components/common/FeaturedItems.jsx";
 import SearchBar from "../components/search/SearchBar.jsx";
 
 export default function Home() {
@@ -21,32 +23,51 @@ export default function Home() {
   useEffect(() => {
     const controller = new AbortController();
 
-    getManifest({ signal: controller.signal })
-      .then(data => {
-        if (!controller.signal.aborted) {
-          setManifest(data);
-          setError("");
-        }
-      })
-      .catch(err => {
-        if (err.name !== "AbortError") {
-          setError(
-            err.message || "Could not load AIO manifest."
-          );
-        }
-      });
+    async function loadManifest() {
+      try {
+        const data = await getManifest({
+          signal: controller.signal
+        });
 
-    return () => controller.abort();
+        if (controller.signal.aborted) return;
+
+        setManifest(data);
+        setError("");
+      } catch (err) {
+        if (
+          controller.signal.aborted ||
+          err.name === "AbortError"
+        ) {
+          return;
+        }
+
+        setError(
+          err.message || "Could not load AIO manifest."
+        );
+      }
+    }
+
+    loadManifest();
+
+    return () => {
+      controller.abort();
+    };
   }, []);
 
   const catalogs = useMemo(() => {
-    return (manifest?.catalogs || []).filter(
-      item => item.showInHome === true
+    if (!Array.isArray(manifest?.catalogs)) {
+      return [];
+    }
+
+    return manifest.catalogs.filter(
+      item => item?.showInHome === true
     );
   }, [manifest]);
 
   return (
     <div className="home-page">
+
+      {/* Welcome Section */}
       <section className="welcome-line">
         <div>
           <span className="eyebrow">
@@ -69,10 +90,12 @@ export default function Home() {
         </Link>
       </section>
 
+      {/* Mobile Search */}
       <div className="mobile-search">
         <SearchBar />
       </div>
 
+      {/* Manifest Error */}
       {error && (
         <div className="error-banner">
           Could not load AIO manifest: {error}.
@@ -80,8 +103,13 @@ export default function Home() {
         </div>
       )}
 
+      {/* Hero Section */}
       <HeroSlider />
 
+      {/* Featured Items - Always Below Hero */}
+      <FeaturedItems />
+
+      {/* Catalogue Loading */}
       {!manifest && !error && (
         <div className="catalog-loading">
           <div className="loading-pulse" />
@@ -89,6 +117,7 @@ export default function Home() {
         </div>
       )}
 
+      {/* Existing AIO Catalogues */}
       {catalogs.map(catalog => (
         <ContentRow
           key={`${catalog.type}-${catalog.id}`}
@@ -96,18 +125,22 @@ export default function Home() {
         />
       ))}
 
+      {/* Empty Catalogue Message */}
       {manifest && catalogs.length === 0 && (
         <div className="error-banner">
           No Home Catalogs were declared by the AIO manifest.
         </div>
       )}
 
+      {/* Home Footer Information */}
       {manifest && (
         <div className="home-footnote">
           <Layers3 size={16} />
-          Showing {catalogs.length} Home Catalogs · AIO v{manifest.version}
+          Showing {catalogs.length} Home Catalogs · AIO v
+          {manifest.version || "Unknown"}
         </div>
       )}
+
     </div>
   );
 }
