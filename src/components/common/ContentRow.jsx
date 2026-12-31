@@ -1,4 +1,9 @@
-import { useMemo, useState } from "react";
+
+import {
+  useEffect,
+  useMemo,
+  useState
+} from "react";
 
 import {
   ChevronRight,
@@ -112,6 +117,37 @@ export default function ContentRow({ catalog }) {
     fallbackExhausted
   } = useCatalog(catalog, selectedExtras);
 
+  // Keep selected filters in sync when the catalog changes.
+  useEffect(() => {
+    setSelectedExtras(initialFilters);
+  }, [initialFilters]);
+
+  // Sync automatically selected fallback Country
+  // with the parent filter state.
+  useEffect(() => {
+    if (!fallbackNotice) return;
+
+    const activeCountry = activeExtras?.genre ??
+      activeExtras?.country;
+
+    if (!activeCountry) return;
+
+    const countryKey = activeExtras?.genre !== undefined
+      ? "genre"
+      : "country";
+
+    if (selectedExtras[countryKey] !== activeCountry) {
+      setSelectedExtras(previous => ({
+        ...previous,
+        [countryKey]: activeCountry
+      }));
+    }
+  }, [
+    fallbackNotice,
+    activeExtras,
+    selectedExtras
+  ]);
+
   const sentinelRef = useMemo(
     () => ({ current: null }),
     []
@@ -164,7 +200,7 @@ export default function ContentRow({ catalog }) {
 
               <select
                 value={
-                  activeExtras[extra.name] ??
+                  activeExtras?.[extra.name] ??
                   selectedExtras[extra.name] ??
                   extra.default ??
                   extra.options[0]
@@ -178,7 +214,10 @@ export default function ContentRow({ catalog }) {
                 aria-label={getFilterLabel(catalog, extra)}
               >
                 {extra.options.map(option => (
-                  <option key={option} value={option}>
+                  <option
+                    key={option}
+                    value={option}
+                  >
                     {option}
                   </option>
                 ))}
@@ -209,7 +248,9 @@ export default function ContentRow({ catalog }) {
       {error && items.length === 0 && (
         <p className="inline-error">
           {error}{" "}
-          <button onClick={retry}>Retry</button>
+          <button onClick={retry}>
+            Retry
+          </button>
         </p>
       )}
 
@@ -258,7 +299,9 @@ export default function ContentRow({ catalog }) {
       {error && items.length > 0 && (
         <p className="inline-error">
           {error}{" "}
-          <button onClick={retry}>Retry</button>
+          <button onClick={retry}>
+            Retry
+          </button>
         </p>
       )}
     </section>
