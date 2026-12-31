@@ -2,8 +2,8 @@
 const featuredItems = [
   // FEATURED ITEM 01
   {
-    imdb: "",
-    tmdb: "",
+    imdb: "tt28228084",
+    tmdb: "1145110",
     tvdb: "",
     anilist: "",
     mal: "",
@@ -12,8 +12,8 @@ const featuredItems = [
 
   // FEATURED ITEM 02
   {
-    imdb: "",
-    tmdb: "",
+    imdb: "tt32820897",
+    tmdb: "1311031",
     tvdb: "",
     anilist: "",
     mal: "",
