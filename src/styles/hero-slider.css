@@ -1,14 +1,23 @@
+
+/* =========================================
+   UNIPLAY — CINEMATIC HERO SLIDER
+========================================= */
+
 .hero-slider {
   position: relative;
   width: 100%;
   min-height: 510px;
-  height: clamp(420px,48vw,590px);
+  height: clamp(420px, 48vw, 590px);
   overflow: hidden;
   isolation: isolate;
   border-radius: 18px;
   background: #101014;
   margin: 20px 0 34px;
 }
+
+/* =========================================
+   BACKGROUND LAYERS
+========================================= */
 
 .hero-slider-background {
   position: absolute;
@@ -21,63 +30,203 @@
 .hero-backdrop {
   position: absolute;
   inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center 30%;
-  opacity: 0;
-  transform: scale(1.035);
-  transition: opacity 900ms ease, transform 7s ease;
+  will-change: opacity, filter, transform;
 }
 
-.hero-backdrop.loaded {
-  opacity: 1;
-  transform: scale(1);
+/*
+ * New image:
+ * Blur + Fade + Y movement + subtle zoom.
+ */
+
+.hero-backdrop-in {
+  z-index: 2;
+
+  animation: heroBackdropIn 2.8s
+    cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/*
+ * Previous image:
+ * Smoothly fades out while the new image appears.
+ */
+
+.hero-backdrop-out {
+  z-index: 1;
+
+  animation: heroBackdropOut 2.8s
+    cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* =========================================
+   BACKDROP ANIMATION
+========================================= */
+
+@keyframes heroBackdropIn {
+  0% {
+    opacity: 0;
+    filter: blur(16px) brightness(0.72);
+    transform: translateY(18px) scale(1.055);
+  }
+
+  45% {
+    opacity: 0.75;
+    filter: blur(7px) brightness(0.80);
+    transform: translateY(8px) scale(1.035);
+  }
+
+  100% {
+    opacity: 1;
+    filter: blur(0) brightness(0.85);
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes heroBackdropOut {
+  0% {
+    opacity: 1;
+    filter: blur(0) brightness(0.85);
+    transform: translateY(0) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    filter: blur(9px) brightness(0.72);
+    transform: translateY(-12px) scale(1.025);
+  }
+}
+
+/* =========================================
+   BACKDROP OVERLAYS
+========================================= */
 
 .hero-backdrop-overlay {
   position: absolute;
+  z-index: 3;
   inset: 0;
+
   background: linear-gradient(
     90deg,
-    rgba(8,8,12,.96) 0%,
-    rgba(8,8,12,.83) 27%,
-    rgba(8,8,12,.38) 58%,
-    rgba(8,8,12,.08) 100%
+    rgba(8, 8, 12, 0.55) 0%,
+    rgba(8, 8, 12, 0.32) 35%,
+    rgba(8, 8, 12, 0.12) 70%,
+    rgba(8, 8, 12, 0.22) 100%
   );
+
+  pointer-events: none;
 }
 
 .hero-bottom-gradient {
   position: absolute;
+  z-index: 4;
   inset: 35% 0 0;
+
   background: linear-gradient(
     0deg,
-    rgba(8,8,12,.88),
-    transparent
+    rgba(8, 8, 12, 0.88) 0%,
+    rgba(8, 8, 12, 0.30) 55%,
+    transparent 100%
   );
+
+  pointer-events: none;
 }
+
+/* =========================================
+   HERO CONTENT
+========================================= */
 
 .hero-slider-content {
   position: relative;
-  z-index: 2;
+  z-index: 5;
+
   display: flex;
   align-items: center;
-  width: min(600px,62%);
+
+  width: min(600px, 62%);
   height: 100%;
+
   padding: 65px 0 85px 6%;
-  animation: heroContentEnter 650ms ease both;
+
+  pointer-events: none;
 }
 
 .hero-content-inner {
   width: 100%;
+  pointer-events: auto;
 }
+
+/* =========================================
+   CONTENT ANIMATION
+========================================= */
+
+.hero-eyebrow,
+.hero-title-logo,
+.hero-title,
+.hero-synopsis,
+.hero-watch-button {
+  opacity: 0;
+  will-change: opacity, filter, transform;
+
+  animation-name: heroElementEnter;
+  animation-duration: 2.8s;
+  animation-timing-function:
+    cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: forwards;
+}
+
+.hero-eyebrow {
+  animation-delay: 100ms;
+}
+
+.hero-title-logo,
+.hero-title {
+  animation-delay: 300ms;
+}
+
+.hero-synopsis {
+  animation-delay: 500ms;
+}
+
+.hero-watch-button {
+  animation-delay: 700ms;
+}
+
+@keyframes heroElementEnter {
+  0% {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(24px);
+  }
+
+  45% {
+    opacity: 0.65;
+    filter: blur(3px);
+    transform: translateY(9px);
+  }
+
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+/* =========================================
+   EYEBROW
+========================================= */
 
 .hero-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 9px;
+
   margin-bottom: 23px;
-  color: rgba(255,255,255,.76);
+
+  color: rgba(255, 255, 255, 0.76);
   font-size: 11px;
   font-weight: 750;
   letter-spacing: 2px;
@@ -86,68 +235,107 @@
 .hero-live-dot {
   width: 7px;
   height: 7px;
+  flex-shrink: 0;
+
   border-radius: 50%;
   background: #e50914;
-  box-shadow: 0 0 12px rgba(229,9,20,.7);
+
+  box-shadow: 0 0 12px rgba(229, 9, 20, 0.7);
 }
+
+/* =========================================
+   TITLE LOGO / TITLE
+========================================= */
 
 .hero-title-logo {
   display: block;
-  width: min(100%,430px);
+
+  width: min(100%, 430px);
   max-height: 155px;
+
   object-fit: contain;
   object-position: left center;
+
   margin-bottom: 23px;
 }
 
 .hero-title {
   max-width: 550px;
+
   margin: 0 0 23px;
+
   color: #fff;
-  font-size: clamp(34px,5vw,65px);
+
+  font-size: clamp(34px, 5vw, 65px);
   font-weight: 850;
   line-height: 1.04;
   letter-spacing: -1.8px;
 }
 
+/* =========================================
+   SYNOPSIS
+========================================= */
+
 .hero-synopsis {
   display: -webkit-box;
+
   max-width: 480px;
   overflow: hidden;
+
   margin: 0 0 28px;
-  color: rgba(255,255,255,.78);
+
+  color: rgba(255, 255, 255, 0.82);
+
   font-size: 14px;
   line-height: 1.8;
+
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
 }
+
+/* =========================================
+   EXPLORE DETAILS BUTTON
+========================================= */
 
 .hero-watch-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
+
   min-height: 47px;
   padding: 0 23px;
+
   border-radius: 7px;
+
   background: #fff;
   color: #111;
+
   font-size: 13px;
   font-weight: 750;
+
   text-decoration: none;
-  transition: background 180ms ease, transform 180ms ease;
+
+  transition:
+    background 250ms ease,
+    transform 250ms ease;
 }
 
 .hero-watch-button:hover {
   background: #e9e9e9;
-  transform: translateY(-2px);
+  transform: translateY(-3px);
 }
+
+/* =========================================
+   PREVIOUS / NEXT CONTROLS
+========================================= */
 
 .hero-slider-controls {
   position: absolute;
   right: 27px;
   bottom: 63px;
-  z-index: 5;
+  z-index: 7;
+
   display: flex;
   gap: 9px;
 }
@@ -155,27 +343,42 @@
 .hero-arrow {
   display: grid;
   place-items: center;
+
   width: 42px;
   height: 42px;
-  border: 1px solid rgba(255,255,255,.28);
+
+  border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 50%;
-  background: rgba(15,15,18,.48);
+
+  background: rgba(15, 15, 18, 0.48);
   color: #fff;
+
   cursor: pointer;
+
   backdrop-filter: blur(12px);
-  transition: background 180ms ease, border-color 180ms ease;
+
+  transition:
+    background 250ms ease,
+    border-color 250ms ease,
+    transform 250ms ease;
 }
 
 .hero-arrow:hover {
-  background: rgba(255,255,255,.2);
-  border-color: rgba(255,255,255,.65);
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.65);
+  transform: scale(1.06);
 }
+
+/* =========================================
+   SLIDE INDICATORS
+========================================= */
 
 .hero-indicators {
   position: absolute;
   left: 6%;
   bottom: 34px;
-  z-index: 5;
+  z-index: 7;
+
   display: flex;
   align-items: center;
   gap: 7px;
@@ -184,12 +387,18 @@
 .hero-indicator {
   width: 19px;
   height: 4px;
+
   padding: 0;
   border: 0;
   border-radius: 10px;
-  background: rgba(255,255,255,.35);
+
+  background: rgba(255, 255, 255, 0.35);
+
   cursor: pointer;
-  transition: width 250ms ease, background 250ms ease;
+
+  transition:
+    width 350ms ease,
+    background 350ms ease;
 }
 
 .hero-indicator.active {
@@ -197,15 +406,22 @@
   background: #fff;
 }
 
+/* =========================================
+   SLIDE COUNTER
+========================================= */
+
 .hero-slide-counter {
   position: absolute;
   right: 27px;
   bottom: 27px;
-  z-index: 4;
+  z-index: 6;
+
   display: flex;
   align-items: center;
   gap: 9px;
-  color: rgba(255,255,255,.65);
+
+  color: rgba(255, 255, 255, 0.65);
+
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 1px;
@@ -218,13 +434,18 @@
 .hero-slide-counter i {
   width: 25px;
   height: 1px;
-  background: rgba(255,255,255,.4);
+  background: rgba(255, 255, 255, 0.4);
 }
+
+/* =========================================
+   LOADING
+========================================= */
 
 .hero-slider-loading,
 .hero-slider-error {
   display: grid;
   place-items: center;
+
   min-height: 360px;
 }
 
@@ -233,93 +454,45 @@
   flex-direction: column;
   align-items: center;
   gap: 15px;
-  color: rgba(255,255,255,.65);
+
+  color: rgba(255, 255, 255, 0.65);
   font-size: 13px;
 }
+
+/* =========================================
+   ERROR
+========================================= */
 
 .hero-slider-error-content {
   display: flex;
   align-items: center;
   gap: 13px;
+
   padding: 25px;
-  color: rgba(255,255,255,.8);
+
+  color: rgba(255, 255, 255, 0.8);
 }
 
 .hero-slider-error-content p {
   margin: 6px 0 0;
-  color: rgba(255,255,255,.55);
+
+  color: rgba(255, 255, 255, 0.55);
   font-size: 12px;
 }
 
-/* Hero slider animation */
+/* =========================================
+   ACCESSIBILITY
+========================================= */
 
-@keyframes heroContentEnter {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
+@media (prefers-reduced-motion: reduce) {
+  .hero-backdrop,
+  .hero-eyebrow,
+  .hero-title-logo,
+  .hero-title,
+  .hero-synopsis,
+  .hero-watch-button {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
   }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-/* HERO BACKDROP — BRIGHTNESS FIX */
-
-.hero-backdrop {
-  opacity: 1 !important;
-  filter: brightness(0.85) !important;
-}
-
-.hero-backdrop.loaded {
-  opacity: 1 !important;
-  filter: brightness(0.85) !important;
-}
-
-.hero-backdrop-overlay {
-  background: linear-gradient(
-    to right,
-    rgba(8, 8, 12, 0.25) 0%,
-    rgba(8, 8, 12, 0.12) 50%,
-    rgba(8, 8, 12, 0.30) 100%
-  ) !important;
-}
-
-.hero-bottom-gradient {
-  background: linear-gradient(
-    to bottom,
-    rgba(8, 8, 12, 0.05) 0%,
-    rgba(8, 8, 12, 0.20) 45%,
-    rgba(8, 8, 12, 0.90) 100%
-  ) !important;
-}
-/* CINEMATIC HERO BACKDROP FADE + BLUR */
-
-.hero-backdrop {
-  opacity: 0;
-  filter: blur(18px) brightness(0.85);
-  transform: scale(1.06);
-
-  transition:
-    opacity 1.4s ease,
-    filter 1.6s ease,
-    transform 2s cubic-bezier(0.22, 1, 0.36, 1);
-
-  will-change: opacity, filter, transform;
-}
-
-.hero-backdrop.loaded {
-  opacity: 1;
-  filter: blur(0) brightness(0.85);
-  transform: scale(1);
-}
-
-/* Smooth transition between hero slides */
-
-.hero-slider-background {
-  overflow: hidden;
-}
-
-.hero-backdrop-overlay {
-  transition: opacity 1.4s ease;
 }
