@@ -1,0 +1,149 @@
+.provider-status-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 17px;
+  background: #111319;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.provider-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #e5091420;
+  color: #ff5b64;
+  display: grid;
+  place-items: center;
+}
+
+.provider-info {
+  flex: 1;
+}
+
+.provider-info b,
+.provider-info small {
+  display: block;
+}
+
+.provider-info b {
+  font-size: 12px;
+}
+
+.provider-info small {
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 20px;
+  padding: 6px 9px;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.status-pill.ok {
+  background: #1a9d6920;
+  color: #55dca0;
+}
+
+.status-pill.bad {
+  background: #e5091420;
+  color: #ff737a;
+}
+
+.icon-button {
+  border: 1px solid var(--line);
+  background: #ffffff07;
+  color: #c4c7ce;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 10px;
+  margin: 15px 0 28px;
+}
+
+.stat-card {
+  padding: 15px;
+  background: #111319;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.stat-card small,
+.stat-card b {
+  display: block;
+}
+
+.stat-card small {
+  font-size: 9px;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+
+.stat-card b {
+  font-size: 15px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.manifest-section {
+  margin: 26px 0;
+}
+
+.manifest-table-wrap {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.manifest-table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 620px;
+  font-size: 10px;
+}
+
+.manifest-table th,
+.manifest-table td {
+  text-align: left;
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.manifest-table th {
+  color: #858b97;
+  font-size: 9px;
+  letter-spacing: 1px;
+  background: #111319;
+}
+
+.manifest-table td {
+  color: #c6c8cf;
+}
+
+.manifest-table code {
+  color: #ff9298;
+}
+
+.provider-note {
+  margin-top: 20px;
+  padding: 13px;
+  background: #e509140d;
+  border: 1px solid #e5091425;
+  border-radius: 8px;
+  color: #c5aeb0;
+  font-size: 10px;
+}
