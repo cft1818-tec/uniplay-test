@@ -2,18 +2,13 @@
 const HERO_API_URL = "https://hero-api-9142.onrender.com/hero";
 
 export async function getHeroItems({ signal } = {}) {
-  // Unique query parameter prevents reuse of a cached GET response.
   const requestUrl = `${HERO_API_URL}?_=${Date.now()}`;
 
   const response = await fetch(requestUrl, {
     method: "GET",
-
     headers: {
-      Accept: "application/json",
-      "Cache-Control": "no-cache, no-store, max-age=0",
-      Pragma: "no-cache"
+      Accept: "application/json"
     },
-
     cache: "no-store",
     signal
   });
