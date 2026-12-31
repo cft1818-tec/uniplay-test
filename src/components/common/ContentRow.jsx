@@ -2,6 +2,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState
 } from "react";
 
@@ -117,13 +118,10 @@ export default function ContentRow({ catalog }) {
     fallbackExhausted
   } = useCatalog(catalog, selectedExtras);
 
-  // Keep selected filters in sync when the catalog changes.
   useEffect(() => {
     setSelectedExtras(initialFilters);
   }, [initialFilters]);
 
-  // Sync automatically selected fallback Country
-  // with the parent filter state.
   useEffect(() => {
     if (!fallbackNotice) return;
 
@@ -148,10 +146,7 @@ export default function ContentRow({ catalog }) {
     selectedExtras
   ]);
 
-  const sentinelRef = useMemo(
-    () => ({ current: null }),
-    []
-  );
+  const sentinelRef = useRef(null);
 
   useInfiniteScroll(
     sentinelRef,
@@ -280,9 +275,7 @@ export default function ContentRow({ catalog }) {
 
           {hasMore && (
             <div
-              ref={node => {
-                sentinelRef.current = node;
-              }}
+              ref={sentinelRef}
               className="scroll-sentinel"
             >
               {loading && (
