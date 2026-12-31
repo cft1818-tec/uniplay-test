@@ -1,3 +1,4 @@
+
 import {
   useCallback,
   useEffect,
@@ -17,11 +18,25 @@ function getCountryFilter(catalog) {
     ? catalog.extra
     : [];
 
-  return extras.find(extra =>
-    extra?.name === "country" &&
-    Array.isArray(extra.options) &&
-    extra.options.length > 0
-  ) || null;
+  return extras.find(extra => {
+    if (
+      !extra ||
+      !Array.isArray(extra.options) ||
+      extra.options.length === 0
+    ) {
+      return false;
+    }
+
+    return (
+      extra.name === "country" ||
+      (
+        extra.name === "genre" &&
+        extra.options.every(value =>
+          /^[A-Z]{2}$/.test(value)
+        )
+      )
+    );
+  }) || null;
 }
 
 export default function useCatalog(catalog, selectedExtras = {}) {
@@ -69,8 +84,10 @@ export default function useCatalog(catalog, selectedExtras = {}) {
       setFallbackNotice("");
       setFallbackExhausted(false);
 
-      activeExtrasRef.current = JSON.parse(extrasKey);
-      setActiveExtras(activeExtrasRef.current);
+      const initialExtras = JSON.parse(extrasKey);
+
+      activeExtrasRef.current = initialExtras;
+      setActiveExtras(initialExtras);
     }
 
     const controller = new AbortController();
@@ -95,7 +112,12 @@ export default function useCatalog(catalog, selectedExtras = {}) {
         requestExtras
       );
 
-      if (requestId !== requestIdRef.current) return;
+      if (
+        controller.signal.aborted ||
+        requestId !== requestIdRef.current
+      ) {
+        return;
+      }
 
       if (result?.error) {
         throw new Error(String(result.error));
@@ -105,11 +127,8 @@ export default function useCatalog(catalog, selectedExtras = {}) {
         ? result.metas
         : [];
 
-      /*
-       * Automatic country fallback:
-       * Only runs on the first page of Airing Today
-       * when the selected country returns zero items.
-       */
+      // Automatic Country fallback.
+      // Only runs on the first page when no results are returned.
 
       if (reset && metas.length === 0) {
         const countryFilter = getCountryFilter(catalog);
@@ -144,10 +163,17 @@ export default function useCatalog(catalog, selectedExtras = {}) {
               fallbackExtras
             );
 
-            if (requestId !== requestIdRef.current) return;
+            if (
+              controller.signal.aborted ||
+              requestId !== requestIdRef.current
+            ) {
+              return;
+            }
 
             if (fallbackResult?.error) {
-              throw new Error(String(fallbackResult.error));
+              throw new Error(
+                String(fallbackResult.error)
+              );
             }
 
             const fallbackMetas = Array.isArray(
@@ -175,13 +201,21 @@ export default function useCatalog(catalog, selectedExtras = {}) {
         }
       }
 
-      if (requestId !== requestIdRef.current) return;
+      if (
+        controller.signal.aborted ||
+        requestId !== requestIdRef.current
+      ) {
+        return;
+      }
 
+      // Keep the successful fallback Country active.
       activeExtrasRef.current = requestExtras;
-      setActiveExtras(requestExtras);
+      setActiveExtras({ ...requestExtras });
 
       setItems(previous => {
-        if (reset) return metas;
+        if (reset) {
+          return metas;
+        }
 
         const existing = new Set(
           previous.map(item =>
@@ -192,7 +226,9 @@ export default function useCatalog(catalog, selectedExtras = {}) {
         const unique = metas.filter(item => {
           const key = `${item.type || catalog.type}:${item.id}`;
 
-          if (existing.has(key)) return false;
+          if (existing.has(key)) {
+            return false;
+          }
 
           existing.add(key);
           return true;
@@ -213,7 +249,9 @@ export default function useCatalog(catalog, selectedExtras = {}) {
         err.name !== "AbortError" &&
         requestId === requestIdRef.current
       ) {
-        setError(err.message || "Could not load catalog.");
+        setError(
+          err.message || "Could not load catalog."
+        );
       }
     } finally {
       if (requestId === requestIdRef.current) {
@@ -228,7 +266,10 @@ export default function useCatalog(catalog, selectedExtras = {}) {
   ]);
 
   const loadMore = useCallback(() => {
-    if (!busyRef.current && hasMoreRef.current) {
+    if (
+      !busyRef.current &&
+      hasMoreRef.current
+    ) {
       load(false);
     }
   }, [load]);
