@@ -1,0 +1,222 @@
+.inner-page {
+  max-width: 1180px;
+  margin: 8px auto;
+}
+
+.page-heading {
+  margin: 5px 0 25px;
+}
+
+.page-heading h1 {
+  font: 800 clamp(27px,3vw,38px) Manrope;
+  letter-spacing: -1.2px;
+  margin: 7px 0;
+}
+
+.details-page {
+  position: relative;
+  margin: -30px -4.2% -56px;
+  overflow: hidden;
+}
+
+.detail-backdrop {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 570px;
+  background-color: #11141b;
+  background-size: cover;
+  background-position: center 25%;
+  opacity: .88;
+}
+
+.detail-content {
+  position: relative;
+  z-index: 1;
+  padding: 25px 4.2% 60px;
+  max-width: 1440px;
+  margin: auto;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #d0d2d7;
+  font-size: 11px;
+  margin: 4px 0 40px;
+}
+
+.detail-main {
+  display: flex;
+  align-items: flex-end;
+  gap: 30px;
+  min-height: 380px;
+  padding: 10px 0 38px;
+}
+
+.detail-poster {
+  width: 190px;
+  flex: 0 0 190px;
+  box-shadow: 0 18px 55px #0009;
+  border: 1px solid #ffffff20;
+}
+
+.detail-copy {
+  max-width: 700px;
+  padding-bottom: 4px;
+}
+
+.detail-copy h1 {
+  font: 800 clamp(30px,4.4vw,54px)/1.08 Manrope;
+  letter-spacing: -1.7px;
+  margin: 10px 0 15px;
+}
+
+.detail-meta-line,
+.detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  color: #c2c4cb;
+  font-size: 10px;
+}
+
+.detail-meta-line span,
+.detail-tags span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.genre-list {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 17px 0;
+}
+
+.genre-list span,
+.season-chips span {
+  border: 1px solid #ffffff25;
+  background: #ffffff0b;
+  padding: 6px 9px;
+  border-radius: 20px;
+  font-size: 9px;
+  color: #e2e3e7;
+}
+
+.detail-description {
+  font-size: 13px;
+  line-height: 1.8;
+  color: #d2d3d7;
+  max-width: 650px;
+}
+
+.detail-tags {
+  margin-top: 18px;
+  color: #a3a7b0;
+}
+
+.metadata-panel {
+  margin: 28px 0;
+  padding: 19px;
+  background: #111319d9;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  backdrop-filter: blur(10px);
+}
+
+.id-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(140px,1fr));
+  gap: 9px;
+}
+
+.id-cell {
+  padding: 11px;
+  background: #ffffff06;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  min-width: 0;
+}
+
+.id-cell small,
+.id-cell b {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.id-cell small {
+  font-size: 9px;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+.id-cell b {
+  font-size: 11px;
+}
+
+.season-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.episode-preview {
+  margin-top: 17px;
+}
+
+.episode-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+}
+
+.episode-row b,
+.episode-row small {
+  display: block;
+}
+
+.episode-row small,
+.episode-row > span {
+  font-size: 9px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.muted-note {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.raw-details {
+  margin-top: 18px;
+  padding: 14px;
+  background: #101217;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.raw-details summary {
+  cursor: pointer;
+  color: #c9cbd1;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.raw-details pre {
+  max-height: 500px;
+  overflow: auto;
+  color: #b7c5b9;
+  font-size: 10px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 15px;
+}
