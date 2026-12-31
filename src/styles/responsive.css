@@ -489,3 +489,24 @@
     transition: none;
   }
 }
+/* Responsive catalog card sizing */
+@media (max-width: 600px) {
+  .content-card,
+  .card-skeleton {
+    flex-basis: calc((100vw - 58px) / 3);
+  }
+}
+
+@media (min-width: 601px) and (max-width: 1050px) {
+  .content-card,
+  .card-skeleton {
+    flex-basis: calc((100vw - 90px) / 5);
+  }
+}
+
+@media (min-width: 1051px) {
+  .content-card,
+  .card-skeleton {
+    flex-basis: clamp(132px, 14vw, 165px);
+  }
+}
