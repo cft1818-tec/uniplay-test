@@ -53,28 +53,16 @@
   --edge-intensity: 0;
   --motion-blur: 0px;
 
-  /*
-   * Slightly stronger edge fade.
-   * Middle cards remain fully visible.
-   */
   opacity: calc(
     1 - var(--edge-intensity) * 0.28
   );
 
-  /*
-   * Smooth vertical displacement.
-   * Maximum movement is intentionally restrained.
-   */
   transform: translate3d(
     0,
     calc(var(--edge-intensity) * 5px),
     0
   );
 
-  /*
-   * Very subtle velocity-driven blur.
-   * Not a permanent blur effect.
-   */
   filter: blur(var(--motion-blur));
 
   backface-visibility: hidden;
@@ -82,10 +70,6 @@
 
   transform-origin: center center;
 
-  /*
-   * Prevent unwanted default transitions from
-   * competing with JavaScript-driven easing.
-   */
   transition: none;
 }
 
@@ -339,7 +323,42 @@
   font-weight: 700;
 }
 
-/* Reduced motion accessibility */
+/* =========================================
+   RELATED ITEMS
+========================================= */
+
+.related-items-section {
+  margin-top: 36px;
+  margin-bottom: 33px;
+}
+
+.related-items-section .section-heading {
+  margin-bottom: 14px;
+}
+
+.related-items-section .section-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.related-items-strip {
+  scroll-behavior: smooth;
+}
+
+.related-items-skeleton-strip {
+  scroll-behavior: smooth;
+}
+
+/* Related Items error spacing */
+
+.related-items-section .inline-error {
+  margin: 10px 0;
+}
+
+/* =========================================
+   REDUCED MOTION ACCESSIBILITY
+========================================= */
 
 @media (prefers-reduced-motion: reduce) {
   .card-strip {
