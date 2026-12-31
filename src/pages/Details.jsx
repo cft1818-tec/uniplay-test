@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 
 import { fetchMetadata } from "../services/aio/metadata.js";
+
 import PosterImage from "../components/common/PosterImage.jsx";
+import RelatedItems from "../components/common/RelatedItems.jsx";
 
 /*
  * Preload and decode images before revealing them.
@@ -33,11 +35,14 @@ function preloadImage(url) {
 
       completed = true;
 
-      if (success && typeof image.decode === "function") {
+      if (
+        success &&
+        typeof image.decode === "function"
+      ) {
         try {
           await image.decode();
         } catch {
-          // Image is already loaded; decoding failure is non-fatal.
+          // Decoding failure is non-fatal.
         }
       }
 
@@ -84,7 +89,10 @@ export default function Details() {
       .then(result => {
         if (controller.signal.aborted) return;
 
-        console.log("[UNIPLAY] AIO response:", result);
+        console.log(
+          "[UNIPLAY] AIO response:",
+          result
+        );
 
         const metadata =
           result?.meta ??
@@ -110,7 +118,9 @@ export default function Details() {
             err
           );
 
-          setError(err.message || "Metadata request failed.");
+          setError(
+            err.message || "Metadata request failed."
+          );
         }
       })
       .finally(() => {
@@ -135,11 +145,13 @@ export default function Details() {
     setPosterReady(false);
 
     async function prepareImages() {
-      const [backgroundLoaded, posterLoaded] =
-        await Promise.all([
-          preloadImage(meta.background),
-          preloadImage(meta.poster)
-        ]);
+      const [
+        backgroundLoaded,
+        posterLoaded
+      ] = await Promise.all([
+        preloadImage(meta.background),
+        preloadImage(meta.poster)
+      ]);
 
       if (cancelled) return;
 
@@ -179,10 +191,14 @@ export default function Details() {
         <h2>Metadata unavailable</h2>
 
         <p>
-          {error || "AIO did not return a metadata object."}
+          {error ||
+            "AIO did not return a metadata object."}
         </p>
 
-        <Link to="/" className="quiet-link">
+        <Link
+          to="/"
+          className="quiet-link"
+        >
           <ArrowLeft size={15} />
           Back to discover
         </Link>
@@ -460,6 +476,16 @@ export default function Details() {
 
           </section>
         )}
+
+        {/* =================================
+            RELATED ITEMS
+        ================================== */}
+
+        <RelatedItems
+          type={type}
+          id={id}
+          meta={meta}
+        />
 
         {/* =================================
             RAW METADATA
