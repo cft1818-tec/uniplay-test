@@ -27,6 +27,7 @@
 .card-strip {
   display: flex;
   gap: 13px;
+
   overflow-x: auto;
   overflow-y: hidden;
 
@@ -37,6 +38,7 @@
 
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-inline: contain;
+
   scroll-behavior: smooth;
 }
 
@@ -44,22 +46,47 @@
 
 .content-card {
   display: block;
+
   flex: 0 0 clamp(116px, 12vw, 158px);
   min-width: 0;
 
-  /* Edge animation values are calculated by JavaScript. */
   --edge-intensity: 0;
+  --motion-blur: 0px;
 
-  opacity: calc(1 - var(--edge-intensity) * 0.22);
+  /*
+   * Slightly stronger edge fade.
+   * Middle cards remain fully visible.
+   */
+  opacity: calc(
+    1 - var(--edge-intensity) * 0.28
+  );
 
+  /*
+   * Smooth vertical displacement.
+   * Maximum movement is intentionally restrained.
+   */
   transform: translate3d(
     0,
-    calc(var(--edge-intensity) * 4px),
+    calc(var(--edge-intensity) * 5px),
     0
   );
 
+  /*
+   * Very subtle velocity-driven blur.
+   * Not a permanent blur effect.
+   */
+  filter: blur(var(--motion-blur));
+
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+
+  transform-origin: center center;
+
+  /*
+   * Prevent unwanted default transitions from
+   * competing with JavaScript-driven easing.
+   */
+  transition: none;
 }
 
 /* Poster */
@@ -82,7 +109,12 @@
   display: block;
   object-fit: cover;
 
-  transition: transform 220ms ease;
+  transition: transform 220ms cubic-bezier(
+    0.2,
+    0.65,
+    0.3,
+    1
+  );
 }
 
 .content-card:hover .poster-frame img {
@@ -317,6 +349,7 @@
   .content-card {
     opacity: 1 !important;
     transform: none !important;
+    filter: none !important;
   }
 
   .poster-frame img {
