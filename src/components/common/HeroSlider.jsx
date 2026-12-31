@@ -1,11 +1,11 @@
+
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 
 import {
+  AlertCircle,
   ChevronLeft,
   ChevronRight,
-  Play,
-  AlertCircle
+  Play
 } from "lucide-react";
 
 import {
@@ -18,9 +18,9 @@ export default function HeroSlider() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [paused, setPaused] = useState(false);
-  const [imageLoaded, setImageLoaded] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
 
+  // Fetch Hero API.
   useEffect(() => {
     const controller = new AbortController();
 
@@ -29,18 +29,19 @@ export default function HeroSlider() {
         setLoading(true);
         setError("");
 
-        const result = await getHeroItems({
+        const data = await getHeroItems({
           signal: controller.signal
         });
 
         if (controller.signal.aborted) return;
 
-        setItems(result);
+        setItems(data);
         setActiveIndex(0);
       } catch (err) {
         if (err.name !== "AbortError") {
-          console.error("[UNIPLAY] Hero API error:", err);
-          setError(err.message || "Could not load hero content.");
+          setError(
+            err.message || "Could not load Hero items."
+          );
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -54,59 +55,66 @@ export default function HeroSlider() {
     return () => controller.abort();
   }, []);
 
-  const activeItem = items[activeIndex] || null;
-
+  // Automatic slide change: exactly every 5 seconds.
+  // Six items complete one round in 30 seconds.
   useEffect(() => {
-    setImageLoaded(false);
+    if (items.length <= 1) return;
+
+    const interval = setInterval(() => {
+      setActiveIndex(current =>
+        (current + 1) % items.length
+      );
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [items.length]);
+
+  // Reset logo fallback whenever the active slide changes.
+  useEffect(() => {
+    setLogoFailed(false);
   }, [activeIndex]);
 
-  useEffect(() => {
-    if (items.length <= 1 || paused) return;
-
-    const timer = window.setTimeout(() => {
-      setActiveIndex(current => (current + 1) % items.length);
-    }, 6000);
-
-    return () => window.clearTimeout(timer);
-  }, [activeIndex, items.length, paused]);
-
-  function showPrevious() {
-    if (!items.length) return;
-
-    setActiveIndex(current =>
-      (current - 1 + items.length) % items.length
-    );
-  }
-
   function showNext() {
-    if (!items.length) return;
+    if (items.length <= 1) return;
 
     setActiveIndex(current =>
       (current + 1) % items.length
     );
   }
 
+  function showPrevious() {
+    if (items.length <= 1) return;
+
+    setActiveIndex(current =>
+      (current - 1 + items.length) % items.length
+    );
+  }
+
+  function showSlide(index) {
+    setActiveIndex(index);
+  }
+
   if (loading) {
     return (
       <section className="hero-slider hero-slider-loading">
         <div className="hero-slider-loader">
-          <span className="loading-pulse" />
-          <p>Preparing your cinematic experience...</p>
+          <div className="loading-pulse" />
+          Loading featured content...
         </div>
       </section>
     );
   }
 
-  if (error || !activeItem) {
+  if (error || items.length === 0) {
     return (
       <section className="hero-slider hero-slider-error">
         <div className="hero-slider-error-content">
           <AlertCircle size={22} />
 
           <div>
-            <strong>Hero content unavailable</strong>
+            <strong>Featured content unavailable</strong>
             <p>
-              {error || "No hero items were returned by the API."}
+              {error || "No Hero items are currently available."}
             </p>
           </div>
         </div>
@@ -114,72 +122,70 @@ export default function HeroSlider() {
     );
   }
 
-  const detailsUrl = getHeroDetailsUrl(activeItem);
+  const item = items[activeIndex];
+  const detailsUrl = getHeroDetailsUrl(item);
 
   return (
-    <section
-      className="hero-slider"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          setPaused(false);
-        }
-      }}
-    >
+    <section className="hero-slider">
+      {/* Background */}
       <div className="hero-slider-background">
-        <img
-          key={activeItem.backdrop}
-          src={activeItem.backdrop}
-          alt=""
-          className={`hero-backdrop ${imageLoaded ? "loaded" : ""}`}
-          onLoad={() => setImageLoaded(true)}
-        />
+        {item.backdrop && (
+          <img
+            key={`${activeIndex}-${item.backdrop}`}
+            className="hero-backdrop hero-backdrop-enter"
+            src={item.backdrop}
+            alt=""
+            fetchPriority="high"
+          />
+        )}
 
         <div className="hero-backdrop-overlay" />
         <div className="hero-bottom-gradient" />
       </div>
 
-      <div className="hero-slider-content" key={activeIndex}>
+      {/* Slide content */}
+      <div
+        className="hero-slider-content"
+        key={`content-${activeIndex}`}
+      >
         <div className="hero-content-inner">
-          <span className="hero-eyebrow">
+          <div className="hero-eyebrow">
             <span className="hero-live-dot" />
             FEATURED ON UNIPLAY
-          </span>
+          </div>
 
-          {activeItem.logo ? (
+          {item.logo && !logoFailed ? (
             <img
               className="hero-title-logo"
-              src={activeItem.logo}
-              alt={activeItem.title || "Featured title"}
-              onError={event => {
-                event.currentTarget.style.display = "none";
-              }}
+              src={item.logo}
+              alt={item.title || "Featured title"}
+              onError={() => setLogoFailed(true)}
             />
           ) : (
             <h1 className="hero-title">
-              {activeItem.title || "Untitled"}
+              {item.title || "Featured Content"}
             </h1>
           )}
 
-          <p className="hero-synopsis">
-            {activeItem.synopsis ||
-              "Discover this title on UNIPLAY."}
-          </p>
+          {item.synopsis && (
+            <p className="hero-synopsis">
+              {item.synopsis}
+            </p>
+          )}
 
           {detailsUrl && (
-            <Link
-              to={detailsUrl}
+            <a
+              href={detailsUrl}
               className="hero-watch-button"
             >
               <Play size={17} fill="currentColor" />
               Explore Details
-            </Link>
+            </a>
           )}
         </div>
       </div>
 
+      {/* Previous / Next */}
       {items.length > 1 && (
         <>
           <div className="hero-slider-controls">
@@ -189,7 +195,7 @@ export default function HeroSlider() {
               onClick={showPrevious}
               aria-label="Previous slide"
             >
-              <ChevronLeft size={22} />
+              <ChevronLeft size={21} />
             </button>
 
             <button
@@ -198,19 +204,22 @@ export default function HeroSlider() {
               onClick={showNext}
               aria-label="Next slide"
             >
-              <ChevronRight size={22} />
+              <ChevronRight size={21} />
             </button>
           </div>
 
+          {/* Slide indicators */}
           <div className="hero-indicators">
-            {items.map((item, index) => (
+            {items.map((_, index) => (
               <button
-                key={`${item.title || "hero"}-${index}`}
+                key={index}
                 type="button"
-                className={`hero-indicator ${
-                  index === activeIndex ? "active" : ""
-                }`}
-                onClick={() => setActiveIndex(index)}
+                className={
+                  `hero-indicator ${
+                    index === activeIndex ? "active" : ""
+                  }`
+                }
+                onClick={() => showSlide(index)}
                 aria-label={`Go to slide ${index + 1}`}
                 aria-current={
                   index === activeIndex ? "true" : undefined
@@ -219,11 +228,14 @@ export default function HeroSlider() {
             ))}
           </div>
 
+          {/* Counter */}
           <div className="hero-slide-counter">
             <span>
               {String(activeIndex + 1).padStart(2, "0")}
             </span>
+
             <i />
+
             <span>
               {String(items.length).padStart(2, "0")}
             </span>
