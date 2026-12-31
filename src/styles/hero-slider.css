@@ -264,3 +264,32 @@
     transform: translateY(0);
   }
 }
+/* HERO BACKDROP — BRIGHTNESS FIX */
+
+.hero-backdrop {
+  opacity: 1 !important;
+  filter: brightness(0.85) !important;
+}
+
+.hero-backdrop.loaded {
+  opacity: 1 !important;
+  filter: brightness(0.85) !important;
+}
+
+.hero-backdrop-overlay {
+  background: linear-gradient(
+    to right,
+    rgba(8, 8, 12, 0.25) 0%,
+    rgba(8, 8, 12, 0.12) 50%,
+    rgba(8, 8, 12, 0.30) 100%
+  ) !important;
+}
+
+.hero-bottom-gradient {
+  background: linear-gradient(
+    to bottom,
+    rgba(8, 8, 12, 0.05) 0%,
+    rgba(8, 8, 12, 0.20) 45%,
+    rgba(8, 8, 12, 0.90) 100%
+  ) !important;
+}
