@@ -19,8 +19,8 @@ import {
   getRelatedBatch,
   getRelatedItemKey,
   getRelatedCandidateId,
-  RELATED_MAX_REQUESTS,
-  RELATED_PAGE_SIZE
+  selectRandomRelatedCandidates,
+  RELATED_MAX_REQUESTS
 } from "../../services/aio/related.js";
 
 function getSimilarType(routeType, metaType) {
@@ -91,44 +91,151 @@ export default function RelatedItems({ type, id, meta }) {
   const [error, setError] = useState("");
   const [hasMore, setHasMore] = useState(false);
 
+  // Current displayed items.
   const itemsRef = useRef([]);
   const seenRef = useRef(new Set());
 
+  // Exactly two random candidates from original response.
   const candidatesRef = useRef([]);
   const candidateCursorRef = useRef(0);
 
+  // Counts ALL attempts, including failed requests.
   const requestCountRef = useRef(0);
-  const busyRef = useRef(false);
 
-  const controllerRef = useRef(null);
+  const busyRef = useRef(false);
   const requestVersionRef = useRef(0);
 
+  // Failed candidate remains available for retry.
   const pendingCandidateRef = useRef("");
+
   const initialFailedRef = useRef(false);
 
   const canLoadMore = useCallback(() => {
     return (
       requestCountRef.current < RELATED_MAX_REQUESTS &&
       (
-        pendingCandidateRef.current ||
+        Boolean(pendingCandidateRef.current) ||
         candidateCursorRef.current < candidatesRef.current.length
       )
     );
   }, []);
 
   const updateHasMore = useCallback(() => {
-    setHasMore(Boolean(canLoadMore()));
+    setHasMore(canLoadMore());
   }, [canLoadMore]);
 
   /**
-   * First request: Original content ID.
+   * Add unique items.
+   * Original content itself is never added.
+   */
+  const addUniqueItems = useCallback((metas, originalId) => {
+    const added = [];
+
+    for (const item of metas) {
+      const candidateId = getRelatedCandidateId(item);
+
+      if (!candidateId || candidateId === originalId) {
+        continue;
+      }
+
+      const key = getRelatedItemKey(item, catalogType);
+
+      if (!key || seenRef.current.has(key)) {
+        continue;
+      }
+
+      seenRef.current.add(key);
+
+      added.push({
+        ...item,
+        type: item.type || catalogType
+      });
+    }
+
+    if (added.length > 0) {
+      const nextItems = [
+        ...itemsRef.current,
+        ...added
+      ];
+
+      itemsRef.current = nextItems;
+      setItems(nextItems);
+    }
+
+    return added.length;
+  }, [catalogType]);
+
+  /**
+   * Initial request:
+   * Original content ID -> first 20 results.
+   */
+  const loadInitial = useCallback(async (
+    controller,
+    version
+  ) => {
+    requestCountRef.current += 1;
+
+    try {
+      const metas = await getRelatedBatch(
+        catalogType,
+        contentId,
+        controller.signal
+      );
+
+      if (
+        controller.signal.aborted ||
+        version !== requestVersionRef.current
+      ) {
+        return;
+      }
+
+      itemsRef.current = [];
+      seenRef.current = new Set();
+
+      addUniqueItems(metas, contentId);
+
+      // Select two random candidates from original response only.
+      candidatesRef.current = selectRandomRelatedCandidates(
+        metas,
+        contentId,
+        2
+      );
+
+      candidateCursorRef.current = 0;
+      pendingCandidateRef.current = "";
+
+      initialFailedRef.current = false;
+
+      setError("");
+      updateHasMore();
+    } catch (err) {
+      if (
+        err.name !== "AbortError" &&
+        version === requestVersionRef.current
+      ) {
+        initialFailedRef.current = true;
+
+        setError(
+          err.message || "Could not load related items."
+        );
+
+        updateHasMore();
+      }
+    }
+  }, [
+    catalogType,
+    contentId,
+    addUniqueItems,
+    updateHasMore
+  ]);
+
+  /**
+   * Reset and load original batch when Details content changes.
    */
   useEffect(() => {
     if (!catalogType || !contentId) return;
 
     const controller = new AbortController();
-    controllerRef.current = controller;
-
     const version = ++requestVersionRef.current;
 
     itemsRef.current = [];
@@ -139,75 +246,19 @@ export default function RelatedItems({ type, id, meta }) {
 
     requestCountRef.current = 0;
     pendingCandidateRef.current = "";
+
     initialFailedRef.current = false;
+
+    busyRef.current = true;
 
     setItems([]);
     setError("");
     setHasMore(false);
     setLoading(true);
 
-    busyRef.current = true;
-
-    async function loadInitial() {
+    async function start() {
       try {
-        requestCountRef.current += 1;
-
-        const metas = await getRelatedBatch(
-          catalogType,
-          contentId,
-          controller.signal
-        );
-
-        if (
-          controller.signal.aborted ||
-          version !== requestVersionRef.current
-        ) {
-          return;
-        }
-
-        const uniqueItems = [];
-        const candidateIds = [];
-        const candidateSet = new Set();
-
-        for (const item of metas) {
-          const key = getRelatedItemKey(item, catalogType);
-
-          if (!key) continue;
-
-          if (!seenRef.current.has(key)) {
-            seenRef.current.add(key);
-
-            uniqueItems.push({
-              ...item,
-              type: item.type || catalogType
-            });
-          }
-
-          const candidateId = getRelatedCandidateId(item);
-
-          if (
-            candidateId &&
-            candidateId !== contentId &&
-            !candidateSet.has(candidateId)
-          ) {
-            candidateSet.add(candidateId);
-            candidateIds.push(candidateId);
-          }
-        }
-
-        itemsRef.current = uniqueItems;
-        candidatesRef.current = candidateIds;
-
-        setItems(uniqueItems);
-        updateHasMore();
-      } catch (err) {
-        if (
-          err.name !== "AbortError" &&
-          version === requestVersionRef.current
-        ) {
-          initialFailedRef.current = true;
-          setError(err.message || "Could not load related items.");
-        }
+        await loadInitial(controller, version);
       } finally {
         if (version === requestVersionRef.current) {
           busyRef.current = false;
@@ -216,7 +267,7 @@ export default function RelatedItems({ type, id, meta }) {
       }
     }
 
-    loadInitial();
+    start();
 
     return () => {
       controller.abort();
@@ -224,52 +275,52 @@ export default function RelatedItems({ type, id, meta }) {
       requestVersionRef.current += 1;
       busyRef.current = false;
     };
-  }, [catalogType, contentId, updateHasMore]);
+  }, [catalogType, contentId, loadInitial]);
 
   /**
-   * Load more:
+   * Related requests:
    *
-   * Use candidates from the original 20 results only.
-   * Continue requesting candidates until:
-   * - 20 new unique items are collected, or
-   * - the 5-request limit is reached, or
-   * - no candidates remain.
+   * Request 2 -> random candidate 1
+   * Request 3 -> random candidate 2
+   *
+   * Only one successful batch is processed per scroll load.
+   * If a batch contains zero new items, the next candidate
+   * is attempted automatically.
    */
   const loadMore = useCallback(async () => {
-    if (busyRef.current || !canLoadMore()) return;
+    if (
+      busyRef.current ||
+      !canLoadMore() ||
+      initialFailedRef.current
+    ) {
+      return;
+    }
 
     const version = requestVersionRef.current;
-
     const controller = new AbortController();
-    controllerRef.current = controller;
 
     busyRef.current = true;
+
     setLoading(true);
     setError("");
 
-    let addedItems = [];
-
     try {
       while (
-        addedItems.length < RELATED_PAGE_SIZE &&
-        requestCountRef.current < RELATED_MAX_REQUESTS
+        requestCountRef.current < RELATED_MAX_REQUESTS &&
+        canLoadMore()
       ) {
         let candidateId = pendingCandidateRef.current;
 
         if (!candidateId) {
-          if (
-            candidateCursorRef.current >=
-            candidatesRef.current.length
-          ) {
-            break;
-          }
-
           candidateId =
             candidatesRef.current[candidateCursorRef.current];
+
+          if (!candidateId) break;
 
           pendingCandidateRef.current = candidateId;
         }
 
+        // Every network attempt counts toward the hard limit.
         requestCountRef.current += 1;
 
         const metas = await getRelatedBatch(
@@ -285,27 +336,19 @@ export default function RelatedItems({ type, id, meta }) {
           return;
         }
 
-        // This candidate has now been processed successfully.
+        // Successful candidate: mark it as processed.
         pendingCandidateRef.current = "";
         candidateCursorRef.current += 1;
 
-        for (const item of metas) {
-          const key = getRelatedItemKey(item, catalogType);
+        const addedCount = addUniqueItems(
+          metas,
+          contentId
+        );
 
-          if (!key || seenRef.current.has(key)) {
-            continue;
-          }
-
-          seenRef.current.add(key);
-
-          addedItems.push({
-            ...item,
-            type: item.type || catalogType
-          });
-
-          if (addedItems.length >= RELATED_PAGE_SIZE) {
-            break;
-          }
+        // If this batch added something, wait for next scroll.
+        // If it added nothing, immediately try the next candidate.
+        if (addedCount > 0) {
+          break;
         }
       }
 
@@ -316,22 +359,14 @@ export default function RelatedItems({ type, id, meta }) {
         return;
       }
 
-      if (addedItems.length > 0) {
-        const nextItems = [
-          ...itemsRef.current,
-          ...addedItems
-        ];
-
-        itemsRef.current = nextItems;
-        setItems(nextItems);
-      }
-
       updateHasMore();
     } catch (err) {
       if (
         err.name !== "AbortError" &&
         version === requestVersionRef.current
       ) {
+        // pendingCandidateRef is intentionally preserved.
+        // Retry will use the same failed candidate.
         setError(
           err.message || "Could not load more related items."
         );
@@ -344,20 +379,34 @@ export default function RelatedItems({ type, id, meta }) {
         setLoading(false);
       }
     }
-  }, [catalogType, canLoadMore, updateHasMore]);
+  }, [
+    catalogType,
+    contentId,
+    canLoadMore,
+    addUniqueItems,
+    updateHasMore
+  ]);
 
   /**
    * Retry:
-   * - Retry the original request if it failed.
-   * - Otherwise retry the failed candidate.
+   * - Retry original request if it failed.
+   * - Otherwise retry the pending related candidate.
    */
   const retry = useCallback(async () => {
     if (busyRef.current) return;
 
+    if (
+      requestCountRef.current >= RELATED_MAX_REQUESTS
+    ) {
+      setError(
+        "Related Items request limit reached. Please try again later."
+      );
+      updateHasMore();
+      return;
+    }
+
     if (initialFailedRef.current) {
       const controller = new AbortController();
-      controllerRef.current = controller;
-
       const version = requestVersionRef.current;
 
       busyRef.current = true;
@@ -365,75 +414,7 @@ export default function RelatedItems({ type, id, meta }) {
       setError("");
 
       try {
-        if (
-          requestCountRef.current >= RELATED_MAX_REQUESTS
-        ) {
-          throw new Error("Related Items request limit reached.");
-        }
-
-        requestCountRef.current += 1;
-
-        const metas = await getRelatedBatch(
-          catalogType,
-          contentId,
-          controller.signal
-        );
-
-        if (
-          controller.signal.aborted ||
-          version !== requestVersionRef.current
-        ) {
-          return;
-        }
-
-        const uniqueItems = [];
-        const candidateIds = [];
-        const candidateSet = new Set();
-
-        for (const item of metas) {
-          const key = getRelatedItemKey(item, catalogType);
-
-          if (!key) continue;
-
-          if (!seenRef.current.has(key)) {
-            seenRef.current.add(key);
-
-            uniqueItems.push({
-              ...item,
-              type: item.type || catalogType
-            });
-          }
-
-          const candidateId = getRelatedCandidateId(item);
-
-          if (
-            candidateId &&
-            candidateId !== contentId &&
-            !candidateSet.has(candidateId)
-          ) {
-            candidateSet.add(candidateId);
-            candidateIds.push(candidateId);
-          }
-        }
-
-        itemsRef.current = uniqueItems;
-        candidatesRef.current = candidateIds;
-
-        candidateCursorRef.current = 0;
-        pendingCandidateRef.current = "";
-
-        initialFailedRef.current = false;
-
-        setItems(uniqueItems);
-        setError("");
-        updateHasMore();
-      } catch (err) {
-        if (
-          err.name !== "AbortError" &&
-          version === requestVersionRef.current
-        ) {
-          setError(err.message || "Could not load related items.");
-        }
+        await loadInitial(controller, version);
       } finally {
         if (version === requestVersionRef.current) {
           busyRef.current = false;
@@ -445,12 +426,7 @@ export default function RelatedItems({ type, id, meta }) {
     }
 
     await loadMore();
-  }, [
-    catalogType,
-    contentId,
-    loadMore,
-    updateHasMore
-  ]);
+  }, [loadInitial, loadMore, updateHasMore]);
 
   useInfiniteScroll(
     sentinelRef,
@@ -459,8 +435,7 @@ export default function RelatedItems({ type, id, meta }) {
   );
 
   /**
-   * Match ContentRow's edge fade, Y displacement,
-   * scroll velocity blur and easing behaviour.
+   * Edge fade, Y displacement and scroll velocity blur.
    */
   useEffect(() => {
     const strip = stripRef.current;
@@ -573,17 +548,12 @@ export default function RelatedItems({ type, id, meta }) {
             1
           );
 
-          const edgeProgress = Math.max(
-            leftProgress,
-            rightProgress
+          targetIntensity = smoothStep(
+            Math.max(leftProgress, rightProgress)
           );
-
-          targetIntensity = smoothStep(edgeProgress);
         }
 
-        const targetBlur = visible
-          ? velocityBlur
-          : 0;
+        const targetBlur = visible ? velocityBlur : 0;
 
         state.intensity +=
           (targetIntensity - state.intensity) * easing;
@@ -734,9 +704,11 @@ export default function RelatedItems({ type, id, meta }) {
       {error && items.length === 0 && (
         <p className="inline-error">
           {error}{" "}
-          <button type="button" onClick={retry}>
-            Retry
-          </button>
+          {requestCountRef.current < RELATED_MAX_REQUESTS && (
+            <button type="button" onClick={retry}>
+              Retry
+            </button>
+          )}
         </p>
       )}
 
@@ -784,13 +756,15 @@ export default function RelatedItems({ type, id, meta }) {
       {error && items.length > 0 && (
         <p className="inline-error">
           {error}{" "}
-          <button type="button" onClick={retry}>
-            Retry
-          </button>
+          {requestCountRef.current < RELATED_MAX_REQUESTS && (
+            <button type="button" onClick={retry}>
+              Retry
+            </button>
+          )}
         </p>
       )}
 
-      {!hasMore && items.length > 0 && (
+      {!hasMore && !error && items.length > 0 && (
         <p className="muted-note">
           You have reached the end of related items.
         </p>
