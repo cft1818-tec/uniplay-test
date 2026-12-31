@@ -118,10 +118,15 @@ export default function ContentRow({ catalog }) {
     fallbackExhausted
   } = useCatalog(catalog, selectedExtras);
 
+  const stripRef = useRef(null);
+  const sentinelRef = useRef(null);
+
+  // Keep filters synchronized with catalog changes.
   useEffect(() => {
     setSelectedExtras(initialFilters);
   }, [initialFilters]);
 
+  // Synchronize automatic country fallback.
   useEffect(() => {
     if (!fallbackNotice) return;
 
@@ -146,13 +151,127 @@ export default function ContentRow({ catalog }) {
     selectedExtras
   ]);
 
-  const sentinelRef = useRef(null);
-
   useInfiniteScroll(
     sentinelRef,
     loadMore,
     hasMore && !loading && !error
   );
+
+  // Smooth continuous edge animation.
+  useEffect(() => {
+    const strip = stripRef.current;
+
+    if (!strip) return;
+
+    let frameId = null;
+    let disposed = false;
+
+    const updateCardMotion = () => {
+      frameId = null;
+
+      if (disposed) return;
+
+      const stripRect = strip.getBoundingClientRect();
+
+      const edgeZone = Math.min(
+        100,
+        Math.max(55, stripRect.width * 0.13)
+      );
+
+      const cards = strip.querySelectorAll(".content-card");
+
+      cards.forEach(card => {
+        const rect = card.getBoundingClientRect();
+
+        const visible =
+          rect.right > stripRect.left &&
+          rect.left < stripRect.right;
+
+        if (!visible) {
+          card.style.removeProperty("--edge-intensity");
+          return;
+        }
+
+        const leftDistance = Math.max(
+          0,
+          rect.left - stripRect.left
+        );
+
+        const rightDistance = Math.max(
+          0,
+          stripRect.right - rect.right
+        );
+
+        const leftIntensity = Math.max(
+          0,
+          Math.min(1, 1 - leftDistance / edgeZone)
+        );
+
+        const rightIntensity = Math.max(
+          0,
+          Math.min(1, 1 - rightDistance / edgeZone)
+        );
+
+        const intensity = Math.max(
+          leftIntensity,
+          rightIntensity
+        );
+
+        card.style.setProperty(
+          "--edge-intensity",
+          intensity.toFixed(3)
+        );
+      });
+    };
+
+    const scheduleUpdate = () => {
+      if (disposed || frameId !== null) return;
+
+      frameId = requestAnimationFrame(updateCardMotion);
+    };
+
+    strip.addEventListener(
+      "scroll",
+      scheduleUpdate,
+      { passive: true }
+    );
+
+    window.addEventListener(
+      "resize",
+      scheduleUpdate,
+      { passive: true }
+    );
+
+    let resizeObserver;
+
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(scheduleUpdate);
+      resizeObserver.observe(strip);
+    }
+
+    // Initial calculation.
+    updateCardMotion();
+
+    return () => {
+      disposed = true;
+
+      strip.removeEventListener(
+        "scroll",
+        scheduleUpdate
+      );
+
+      window.removeEventListener(
+        "resize",
+        scheduleUpdate
+      );
+
+      resizeObserver?.disconnect();
+
+      if (frameId !== null) {
+        cancelAnimationFrame(frameId);
+      }
+    };
+  }, [items.length]);
 
   function updateFilter(name, value) {
     setSelectedExtras(previous => ({
@@ -258,7 +377,10 @@ export default function ContentRow({ catalog }) {
       )}
 
       {items.length > 0 && (
-        <div className="card-strip">
+        <div
+          className="card-strip"
+          ref={stripRef}
+        >
           {items.map((item, index) => {
             const normalizedItem = {
               ...item,
