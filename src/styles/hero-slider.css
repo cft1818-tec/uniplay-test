@@ -293,3 +293,33 @@
     rgba(8, 8, 12, 0.90) 100%
   ) !important;
 }
+/* CINEMATIC HERO BACKDROP FADE + BLUR */
+
+.hero-backdrop {
+  opacity: 0;
+  filter: blur(18px) brightness(0.85);
+  transform: scale(1.06);
+
+  transition:
+    opacity 1.4s ease,
+    filter 1.6s ease,
+    transform 2s cubic-bezier(0.22, 1, 0.36, 1);
+
+  will-change: opacity, filter, transform;
+}
+
+.hero-backdrop.loaded {
+  opacity: 1;
+  filter: blur(0) brightness(0.85);
+  transform: scale(1);
+}
+
+/* Smooth transition between hero slides */
+
+.hero-slider-background {
+  overflow: hidden;
+}
+
+.hero-backdrop-overlay {
+  transition: opacity 1.4s ease;
+}
