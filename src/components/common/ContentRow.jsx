@@ -1,7 +1,13 @@
 import { useMemo, useState } from "react";
-import { ChevronRight, LoaderCircle, SlidersHorizontal } from "lucide-react";
+
+import {
+  ChevronRight,
+  LoaderCircle,
+  SlidersHorizontal
+} from "lucide-react";
 
 import ContentCard from "./ContentCard.jsx";
+
 import useCatalog from "../../hooks/useCatalog.js";
 import useInfiniteScroll from "../../hooks/useInfiniteScroll.js";
 
@@ -31,7 +37,9 @@ function getFilterLabel(catalog, extra) {
   if (extra.name === "genre") {
     if (
       options.includes("Fall 2026") ||
-      options.some(value => /^(Fall|Winter|Spring|Summer) \d{4}$/.test(value))
+      options.some(value =>
+        /^(Fall|Winter|Spring|Summer) \d{4}$/.test(value)
+      )
     ) {
       return "Season";
     }
@@ -60,7 +68,8 @@ function getFilterLabel(catalog, extra) {
     return "Genre";
   }
 
-  return extra.name.charAt(0).toUpperCase() + extra.name.slice(1);
+  return extra.name.charAt(0).toUpperCase() +
+    extra.name.slice(1);
 }
 
 export default function ContentRow({ catalog }) {
@@ -87,7 +96,9 @@ export default function ContentRow({ catalog }) {
     return values;
   }, [filterExtras]);
 
-  const [selectedExtras, setSelectedExtras] = useState(initialFilters);
+  const [selectedExtras, setSelectedExtras] = useState(
+    initialFilters
+  );
 
   const {
     items,
@@ -95,10 +106,16 @@ export default function ContentRow({ catalog }) {
     error,
     hasMore,
     loadMore,
-    retry
+    retry,
+    activeExtras,
+    fallbackNotice,
+    fallbackExhausted
   } = useCatalog(catalog, selectedExtras);
 
-  const sentinelRef = useMemo(() => ({ current: null }), []);
+  const sentinelRef = useMemo(
+    () => ({ current: null }),
+    []
+  );
 
   useInfiniteScroll(
     sentinelRef,
@@ -141,16 +158,22 @@ export default function ContentRow({ catalog }) {
               className="catalog-filter"
               key={extra.name}
             >
-              <span>{getFilterLabel(catalog, extra)}</span>
+              <span>
+                {getFilterLabel(catalog, extra)}
+              </span>
 
               <select
                 value={
+                  activeExtras[extra.name] ??
                   selectedExtras[extra.name] ??
                   extra.default ??
                   extra.options[0]
                 }
                 onChange={event =>
-                  updateFilter(extra.name, event.target.value)
+                  updateFilter(
+                    extra.name,
+                    event.target.value
+                  )
                 }
                 aria-label={getFilterLabel(catalog, extra)}
               >
@@ -165,10 +188,20 @@ export default function ContentRow({ catalog }) {
         </div>
       )}
 
+      {fallbackNotice && (
+        <p className="catalog-fallback-notice">
+          <span>Automatic country selection:</span>{" "}
+          {fallbackNotice}
+        </p>
+      )}
+
       {loading && items.length === 0 && (
         <div className="card-strip">
           {Array.from({ length: 6 }, (_, index) => (
-            <div className="card-skeleton" key={index} />
+            <div
+              className="card-skeleton"
+              key={index}
+            />
           ))}
         </div>
       )}
@@ -182,7 +215,9 @@ export default function ContentRow({ catalog }) {
 
       {!loading && !error && items.length === 0 && (
         <p className="inline-error">
-          No content available for this selection.
+          {fallbackExhausted
+            ? "No content is available in any of the available countries today."
+            : "No content available for this selection."}
         </p>
       )}
 
