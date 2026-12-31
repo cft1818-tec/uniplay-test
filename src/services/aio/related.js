@@ -2,22 +2,20 @@
 import { aioGet } from "./client.js";
 
 /**
- * Maximum number of Similar API requests per Details page.
+ * Total maximum API request attempts:
+ * 1 original + 2 related.
  */
-export const RELATED_MAX_REQUESTS = 5;
+export const RELATED_MAX_REQUESTS = 3;
 
 /**
- * Maximum raw results returned by each Similar request.
+ * Maximum raw results per API response.
  */
 export const RELATED_PAGE_SIZE = 20;
 
 /**
- * Fetch one Similar batch directly from AIO.
+ * Fetch one Similar batch.
  *
- * Important:
- * aiom.similar does not declare skip in its manifest.
- * Therefore, pagination is implemented using different
- * related content IDs, not skip.
+ * aiom.similar does not support skip pagination.
  */
 export async function getRelatedBatch(type, contentId, signal) {
   if (!["movie", "series"].includes(type)) {
@@ -48,7 +46,7 @@ export async function getRelatedBatch(type, contentId, signal) {
 }
 
 /**
- * Build a stable unique key for a metadata item.
+ * Build a stable unique key.
  */
 export function getRelatedItemKey(item, fallbackType) {
   if (!item || item.id === undefined || item.id === null) {
@@ -59,18 +57,67 @@ export function getRelatedItemKey(item, fallbackType) {
     .trim()
     .toLowerCase();
 
-  return `${itemType}:${String(item.id).trim()}`;
+  const itemId = String(item.id).trim();
+
+  if (!itemType || !itemId) return "";
+
+  return `${itemType}:${itemId}`;
 }
 
 /**
- * Get a usable content ID from a Similar result.
+ * Get a usable candidate ID.
  */
 export function getRelatedCandidateId(item) {
   if (!item || item.id === undefined || item.id === null) {
     return "";
   }
 
-  const id = String(item.id).trim();
+  return String(item.id).trim();
+}
 
-  return id || "";
+/**
+ * Select two different random candidates.
+ *
+ * Candidates are selected ONLY from the original
+ * Similar response, never from later batches.
+ */
+export function selectRandomRelatedCandidates(
+  items,
+  originalId,
+  limit = 2
+) {
+  const original = String(originalId || "").trim();
+
+  const uniqueCandidates = [];
+  const seen = new Set();
+
+  for (const item of items || []) {
+    const candidateId = getRelatedCandidateId(item);
+
+    if (
+      !candidateId ||
+      candidateId === original ||
+      seen.has(candidateId)
+    ) {
+      continue;
+    }
+
+    seen.add(candidateId);
+    uniqueCandidates.push(candidateId);
+  }
+
+  // Fisher-Yates shuffle.
+  for (let i = uniqueCandidates.length - 1; i > 0; i--) {
+    const randomIndex = Math.floor(Math.random() * (i + 1));
+
+    [
+      uniqueCandidates[i],
+      uniqueCandidates[randomIndex]
+    ] = [
+      uniqueCandidates[randomIndex],
+      uniqueCandidates[i]
+    ];
+  }
+
+  return uniqueCandidates.slice(0, limit);
 }
