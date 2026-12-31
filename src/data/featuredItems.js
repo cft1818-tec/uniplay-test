@@ -42,21 +42,21 @@ const featuredItems = [
 
   // FEATURED ITEM 05
   {
-    imdb: "",
-    tmdb: "",
+    imdb: "tt22084616",
+    tmdb: "969681",
     tvdb: "",
-    anilist: "189046",
+    anilist: "",
     mal: "",
     kitsu: ""
   },
 
   // FEATURED ITEM 06
   {
-    imdb: "",
-    tmdb: "",
+    imdb: "tt16995302",
+    tmdb: "1137888",
     tvdb: "",
     anilist: "",
-    mal: "59978",
+    mal: "",
     kitsu: ""
   }
 ];
