@@ -1,3 +1,13 @@
+
+/* =========================================
+   UNIPLAY — PREMIUM DETAILS PAGE
+   Cinematic Image & Content Animations
+========================================= */
+
+/* =========================================
+   GENERAL PAGE
+========================================= */
+
 .inner-page {
   max-width: 1180px;
   margin: 8px auto;
@@ -8,75 +18,358 @@
 }
 
 .page-heading h1 {
-  font: 800 clamp(27px,3vw,38px) Manrope;
+  font: 800 clamp(27px, 3vw, 38px) Manrope;
   letter-spacing: -1.2px;
   margin: 7px 0;
 }
 
+/* =========================================
+   DETAILS PAGE CONTAINER
+========================================= */
+
 .details-page {
   position: relative;
+  isolation: isolate;
+
   margin: -30px -4.2% -56px;
+
   overflow: hidden;
+
+  background: #08090c;
+  min-height: 100vh;
 }
+
+/* =========================================
+   CINEMATIC BACKDROP
+========================================= */
 
 .detail-backdrop {
   position: absolute;
+  z-index: -1;
+
   inset: 0 0 auto;
-  height: 570px;
-  background-color: #11141b;
-  background-size: cover;
-  background-position: center 25%;
-  opacity: .88;
+
+  height: 620px;
+
+  overflow: hidden;
+
+  background: #11141b;
+  pointer-events: none;
 }
+
+/* Actual background image */
+
+.detail-backdrop-image {
+  position: absolute;
+  inset: 0;
+
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  object-fit: cover;
+  object-position: center 25%;
+
+  opacity: 0;
+
+  transform: scale(1.035);
+
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+
+  transition: none;
+}
+
+/* Reveal only after preload/decode */
+
+.detail-backdrop.is-ready .detail-backdrop-image {
+  animation: detailBackdropReveal 1.9s
+    cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes detailBackdropReveal {
+  from {
+    opacity: 0;
+    transform: scale(1.035) translate3d(0, 7px, 0);
+  }
+
+  to {
+    opacity: 0.88;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+/* Cinematic overlays */
+
+.detail-backdrop::after {
+  content: "";
+
+  position: absolute;
+  inset: 0;
+
+  background:
+    linear-gradient(
+      90deg,
+      #08090c 0%,
+      rgba(8, 9, 12, 0.88) 35%,
+      rgba(8, 9, 12, 0.55) 70%,
+      rgba(8, 9, 12, 0.42) 100%
+    ),
+    linear-gradient(
+      0deg,
+      #08090c 0%,
+      rgba(8, 9, 12, 0.55) 35%,
+      transparent 100%
+    );
+
+  pointer-events: none;
+}
+
+/* =========================================
+   MAIN CONTENT CONTAINER
+========================================= */
 
 .detail-content {
   position: relative;
   z-index: 1;
+
   padding: 25px 4.2% 60px;
+
   max-width: 1440px;
   margin: auto;
 }
+
+/* =========================================
+   SHARED ENTRANCE ANIMATION
+========================================= */
+
+@keyframes detailElementEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 15px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* =========================================
+   BACK LINK
+========================================= */
 
 .back-link {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+
   color: #d0d2d7;
   font-size: 11px;
+
   margin: 4px 0 40px;
+
+  opacity: 0;
+
+  animation: detailElementEnter 850ms
+    cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+
+  transition:
+    color 220ms ease,
+    transform 220ms ease;
 }
+
+.back-link:hover {
+  color: #fff;
+  transform: translateX(-3px);
+}
+
+/* =========================================
+   MAIN DETAILS LAYOUT
+========================================= */
 
 .detail-main {
   display: flex;
   align-items: flex-end;
   gap: 30px;
+
   min-height: 380px;
   padding: 10px 0 38px;
 }
 
-.detail-poster {
+/* =========================================
+   POSTER FRAME
+========================================= */
+
+.detail-poster-frame {
+  position: relative;
+
   width: 190px;
   flex: 0 0 190px;
-  box-shadow: 0 18px 55px #0009;
+
+  aspect-ratio: 2 / 3;
+
+  overflow: hidden;
+
   border: 1px solid #ffffff20;
+  border-radius: 5px;
+
+  background: #171920;
+
+  box-shadow: 0 18px 55px #0009;
+
+  opacity: 0;
+
+  transform: translate3d(0, 18px, 0) scale(0.985);
 }
+
+/* Poster entrance after preload */
+
+.detail-poster-frame.is-ready {
+  animation: detailPosterReveal 1.15s
+    cubic-bezier(0.22, 1, 0.36, 1) 100ms both;
+}
+
+@keyframes detailPosterReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Placeholder behind poster */
+
+.detail-poster-placeholder {
+  position: absolute;
+  inset: 0;
+
+  background:
+    linear-gradient(
+      110deg,
+      #171920 8%,
+      #252832 18%,
+      #171920 33%
+    );
+
+  background-size: 200% 100%;
+
+  animation: posterPlaceholderShimmer 1.6s ease-in-out infinite;
+
+  transition: opacity 300ms ease;
+}
+
+@keyframes posterPlaceholderShimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.detail-poster-frame.is-ready .detail-poster-placeholder {
+  opacity: 0;
+  animation: none;
+}
+
+/* Actual PosterImage element */
+
+.detail-poster {
+  position: relative;
+  z-index: 1;
+
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  object-fit: cover;
+
+  opacity: 0;
+
+  transition: opacity 450ms ease;
+}
+
+.detail-poster-frame.is-ready .detail-poster,
+.detail-poster-frame.is-ready img {
+  opacity: 1;
+}
+
+/* =========================================
+   DETAIL TEXT CONTENT
+========================================= */
 
 .detail-copy {
   max-width: 700px;
+  min-width: 0;
+
   padding-bottom: 4px;
 }
 
-.detail-copy h1 {
-  font: 800 clamp(30px,4.4vw,54px)/1.08 Manrope;
-  letter-spacing: -1.7px;
-  margin: 10px 0 15px;
+/* Staggered entrance */
+
+.detail-copy > * {
+  opacity: 0;
+
+  animation: detailElementEnter 950ms
+    cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+.detail-copy > :nth-child(1) {
+  animation-delay: 100ms;
+}
+
+.detail-copy > :nth-child(2) {
+  animation-delay: 190ms;
+}
+
+.detail-copy > :nth-child(3) {
+  animation-delay: 280ms;
+}
+
+.detail-copy > :nth-child(4) {
+  animation-delay: 360ms;
+}
+
+.detail-copy > :nth-child(5) {
+  animation-delay: 440ms;
+}
+
+.detail-copy > :nth-child(6) {
+  animation-delay: 520ms;
+}
+
+/* =========================================
+   TITLE
+========================================= */
+
+.detail-copy h1 {
+  font: 800 clamp(30px, 4.4vw, 54px)/1.08 Manrope;
+
+  letter-spacing: -1.7px;
+
+  margin: 10px 0 15px;
+
+  color: #fff;
+}
+
+/* =========================================
+   META INFORMATION
+========================================= */
 
 .detail-meta-line,
 .detail-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 15px;
+
   color: #c2c4cb;
   font-size: 10px;
 }
@@ -88,56 +381,141 @@
   gap: 6px;
 }
 
+/* =========================================
+   GENRES
+========================================= */
+
 .genre-list {
   display: flex;
   gap: 7px;
   flex-wrap: wrap;
+
   margin: 17px 0;
 }
 
 .genre-list span,
 .season-chips span {
   border: 1px solid #ffffff25;
+
   background: #ffffff0b;
+
   padding: 6px 9px;
+
   border-radius: 20px;
+
   font-size: 9px;
   color: #e2e3e7;
+
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    transform 220ms ease;
 }
+
+.genre-list span:hover,
+.season-chips span:hover {
+  background: #ffffff15;
+  border-color: #ffffff55;
+  transform: translateY(-2px);
+}
+
+/* =========================================
+   DESCRIPTION
+========================================= */
 
 .detail-description {
   font-size: 13px;
   line-height: 1.8;
+
   color: #d2d3d7;
+
   max-width: 650px;
 }
+
+/* =========================================
+   DETAIL TAGS
+========================================= */
 
 .detail-tags {
   margin-top: 18px;
   color: #a3a7b0;
 }
 
+/* =========================================
+   METADATA PANELS
+========================================= */
+
 .metadata-panel {
   margin: 28px 0;
   padding: 19px;
-  background: #111319d9;
+
+  background: rgba(17, 19, 25, 0.88);
+
   border: 1px solid var(--line);
   border-radius: 10px;
+
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+
+  opacity: 0;
+
+  animation: detailPanelEnter 950ms
+    cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+.metadata-panel-identifiers {
+  animation-delay: 180ms;
+}
+
+.metadata-panel-series {
+  animation-delay: 280ms;
+}
+
+@keyframes detailPanelEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* =========================================
+   PROVIDER IDENTIFIER GRID
+========================================= */
 
 .id-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(140px,1fr));
+
+  grid-template-columns:
+    repeat(auto-fit, minmax(140px, 1fr));
+
   gap: 9px;
 }
 
 .id-cell {
   padding: 11px;
+
   background: #ffffff06;
+
   border: 1px solid var(--line);
   border-radius: 7px;
+
   min-width: 0;
+
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    transform 220ms ease;
+}
+
+.id-cell:hover {
+  background: #ffffff0b;
+  border-color: #ffffff35;
+  transform: translateY(-2px);
 }
 
 .id-cell small,
@@ -156,11 +534,19 @@
   font-size: 11px;
 }
 
+/* =========================================
+   SEASON CHIPS
+========================================= */
+
 .season-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
 }
+
+/* =========================================
+   EPISODE PREVIEW
+========================================= */
 
 .episode-preview {
   margin-top: 17px;
@@ -170,9 +556,22 @@
   display: flex;
   justify-content: space-between;
   gap: 10px;
+
   padding: 11px 2px;
+
   border-bottom: 1px solid var(--line);
+
   font-size: 11px;
+
+  transition:
+    background-color 220ms ease,
+    padding 220ms ease;
+}
+
+.episode-row:hover {
+  background: #ffffff06;
+  padding-left: 7px;
+  padding-right: 7px;
 }
 
 .episode-row b,
@@ -187,24 +586,70 @@
   margin-top: 4px;
 }
 
+/* =========================================
+   SECTION HEADINGS
+========================================= */
+
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  margin-bottom: 15px;
+}
+
+.section-heading h2 {
+  margin: 0;
+
+  color: #fff;
+
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.section-heading > span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+/* =========================================
+   MUTED NOTE
+========================================= */
+
 .muted-note {
   font-size: 10px;
   color: var(--muted);
 }
 
+/* =========================================
+   RAW METADATA
+========================================= */
+
 .raw-details {
   margin-top: 18px;
   padding: 14px;
+
   background: #101217;
+
   border: 1px solid var(--line);
   border-radius: 8px;
+
+  opacity: 0;
+
+  animation: detailPanelEnter 900ms
+    cubic-bezier(0.22, 1, 0.36, 1) 350ms both;
 }
 
 .raw-details summary {
   cursor: pointer;
+
   color: #c9cbd1;
+
   font-size: 11px;
   font-weight: 700;
+
   display: flex;
   align-items: center;
   gap: 8px;
@@ -213,10 +658,134 @@
 .raw-details pre {
   max-height: 500px;
   overflow: auto;
+
   color: #b7c5b9;
+
   font-size: 10px;
   line-height: 1.6;
+
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+
   margin-top: 15px;
+}
+
+/* =========================================
+   MOBILE RESPONSIVE
+========================================= */
+
+@media (max-width: 768px) {
+  .details-page {
+    margin-left: -3%;
+    margin-right: -3%;
+  }
+
+  .detail-content {
+    padding-left: 3%;
+    padding-right: 3%;
+  }
+
+  .detail-backdrop {
+    height: 570px;
+  }
+
+  .detail-main {
+    align-items: flex-start;
+    gap: 22px;
+  }
+
+  .detail-poster-frame {
+    width: 155px;
+    flex-basis: 155px;
+  }
+
+  .detail-copy h1 {
+    font-size: clamp(27px, 4vw, 40px);
+  }
+}
+
+@media (max-width: 560px) {
+  .detail-content {
+    padding-top: 22px;
+  }
+
+  .back-link {
+    margin-bottom: 28px;
+  }
+
+  .detail-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 24px;
+
+    padding-bottom: 28px;
+  }
+
+  .detail-poster-frame {
+    width: 145px;
+    flex-basis: auto;
+  }
+
+  .detail-copy {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .detail-copy h1 {
+    font-size: clamp(30px, 8vw, 42px);
+  }
+
+  .detail-description {
+    font-size: 12px;
+    line-height: 1.75;
+  }
+
+  .metadata-panel {
+    padding: 14px;
+    margin: 20px 0;
+  }
+
+  .id-grid {
+    grid-template-columns:
+      repeat(auto-fit, minmax(110px, 1fr));
+  }
+
+  .episode-row {
+    font-size: 10px;
+  }
+
+  .detail-backdrop {
+    height: 650px;
+  }
+}
+
+/* =========================================
+   ACCESSIBILITY
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-backdrop-image,
+  .detail-poster-frame,
+  .detail-copy > *,
+  .back-link,
+  .metadata-panel,
+  .raw-details {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .detail-poster,
+  .detail-poster-placeholder,
+  .genre-list span,
+  .season-chips span,
+  .id-cell,
+  .episode-row,
+  .back-link {
+    transition: none !important;
+  }
+
+  .detail-poster-placeholder {
+    animation: none !important;
+  }
 }
