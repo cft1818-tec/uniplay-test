@@ -10,16 +10,20 @@ import {
   Globe2,
   Play,
   Star,
-  Youtube
+  Youtube,
+  X
 } from "lucide-react";
 
-import { fetchMetadata } from "../services/aio/metadata.js";
+import {
+  fetchMainMetadata,
+  enrichMetadata
+} from "../services/aio/metadata.js";
 
 import PosterImage from "../components/common/PosterImage.jsx";
 import RelatedItems from "../components/common/RelatedItems.jsx";
 
 /*
- * Preload and decode images before revealing them.
+ * Preload and decode images.
  */
 function preloadImage(url) {
   if (!url) {
@@ -43,7 +47,7 @@ function preloadImage(url) {
         try {
           await image.decode();
         } catch {
-          // Decoding failure is non-fatal.
+          // Image decoding failure is non-fatal.
         }
       }
 
@@ -63,28 +67,23 @@ function preloadImage(url) {
 }
 
 /*
- * Normalize AIO trailer data.
- *
- * Supports:
- * - meta.trailers
- * - meta.trailerStreams
+ * Normalize both AIO trailer arrays.
+ * Merge trailers and trailerStreams without duplicates.
  */
 function getTrailerItems(meta) {
-  const primary = Array.isArray(meta?.trailers)
-    ? meta.trailers
-    : [];
+  const sources = [
+    ...(Array.isArray(meta?.trailers)
+      ? meta.trailers
+      : []),
 
-  const secondary = Array.isArray(meta?.trailerStreams)
-    ? meta.trailerStreams
-    : [];
-
-  const source = primary.length > 0
-    ? primary
-    : secondary;
+    ...(Array.isArray(meta?.trailerStreams)
+      ? meta.trailerStreams
+      : [])
+  ];
 
   const seen = new Set();
 
-  return source
+  return sources
     .map((trailer, index) => {
       if (!trailer || typeof trailer !== "object") {
         return null;
@@ -115,6 +114,17 @@ function getTrailerItems(meta) {
     .filter(Boolean);
 }
 
+/*
+ * Extract metadata from supported AIO response shapes.
+ */
+function getMetadata(response) {
+  return (
+    response?.meta ??
+    response?.data?.meta ??
+    null
+  );
+}
+
 export default function Details() {
   const { type, id } = useParams();
 
@@ -125,68 +135,121 @@ export default function Details() {
   const [backgroundReady, setBackgroundReady] = useState(false);
   const [posterReady, setPosterReady] = useState(false);
 
+  const [trailerLoading, setTrailerLoading] = useState(false);
   const [selectedTrailer, setSelectedTrailer] = useState(null);
 
   // =========================================
-  // FETCH METADATA
+  // FETCH MAIN METADATA FIRST
   // =========================================
 
   useEffect(() => {
     const controller = new AbortController();
 
+    let active = true;
+
     setLoading(true);
     setMeta(null);
     setError("");
+
     setSelectedTrailer(null);
+    setTrailerLoading(false);
 
     setBackgroundReady(false);
     setPosterReady(false);
 
-    fetchMetadata(type, id, controller.signal)
-      .then(result => {
-        if (controller.signal.aborted) return;
-
-        console.log(
-          "[UNIPLAY] AIO response:",
-          result
+    async function loadMetadata() {
+      try {
+        // Step 1: Fetch Main AIO only.
+        const mainResponse = await fetchMainMetadata(
+          type,
+          id,
+          controller.signal
         );
 
-        const metadata =
-          result?.meta ??
-          result?.data?.meta ??
-          null;
+        if (!active || controller.signal.aborted) {
+          return;
+        }
 
-        if (!metadata) {
-          console.error(
-            "[UNIPLAY] Invalid AIO response structure:",
-            result
+        const mainMeta = getMetadata(mainResponse);
+
+        if (!mainMeta) {
+          throw new Error(
+            "AIO did not return a valid metadata object."
           );
         }
 
-        setMeta(metadata);
-      })
-      .catch(err => {
+        // Step 2: Display Main metadata immediately.
+        setMeta(mainMeta);
+        setLoading(false);
+
+        // Show trailer loading only when Main has no usable trailers.
+        const mainTrailers = getTrailerItems(mainMeta);
+
+        if (mainTrailers.length === 0) {
+          setTrailerLoading(true);
+        }
+
+        // Step 3: Enrich missing assets in the background.
+        try {
+          const enrichedResponse = await enrichMetadata(
+            mainResponse,
+            type,
+            id,
+            controller.signal
+          );
+
+          if (!active || controller.signal.aborted) {
+            return;
+          }
+
+          const enrichedMeta = getMetadata(enrichedResponse);
+
+          if (enrichedMeta) {
+            setMeta(enrichedMeta);
+          }
+        } catch (fallbackError) {
+          if (
+            fallbackError?.name !== "AbortError" &&
+            !controller.signal.aborted
+          ) {
+            console.warn(
+              "[UNIPLAY] Background enrichment failed:",
+              fallbackError?.message || fallbackError
+            );
+          }
+        } finally {
+          if (active && !controller.signal.aborted) {
+            setTrailerLoading(false);
+          }
+        }
+      } catch (requestError) {
         if (
-          err.name !== "AbortError" &&
-          !controller.signal.aborted
+          requestError?.name !== "AbortError" &&
+          !controller.signal.aborted &&
+          active
         ) {
           console.error(
-            "[UNIPLAY] Metadata request failed:",
-            err
+            "[UNIPLAY] Main metadata request failed:",
+            requestError
           );
 
           setError(
-            err.message || "Metadata request failed."
+            requestError.message ||
+            "Metadata request failed."
           );
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      });
 
-    return () => controller.abort();
+          setLoading(false);
+          setTrailerLoading(false);
+        }
+      }
+    }
+
+    loadMetadata();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [type, id]);
 
   // =========================================
@@ -206,8 +269,13 @@ export default function Details() {
         backgroundLoaded,
         posterLoaded
       ] = await Promise.all([
-        preloadImage(meta.background),
-        preloadImage(meta.poster)
+        meta.background
+          ? preloadImage(meta.background)
+          : Promise.resolve(true),
+
+        meta.poster
+          ? preloadImage(meta.poster)
+          : Promise.resolve(true)
       ]);
 
       if (cancelled) return;
@@ -222,6 +290,38 @@ export default function Details() {
       cancelled = true;
     };
   }, [meta]);
+
+  // =========================================
+  // TRAILER MODAL: ESCAPE + BODY SCROLL LOCK
+  // =========================================
+
+  useEffect(() => {
+    if (!selectedTrailer) return;
+
+    const previousOverflow = document.body.style.overflow;
+
+    document.body.style.overflow = "hidden";
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setSelectedTrailer(null);
+      }
+    }
+
+    window.addEventListener(
+      "keydown",
+      handleKeyDown
+    );
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+
+      window.removeEventListener(
+        "keydown",
+        handleKeyDown
+      );
+    };
+  }, [selectedTrailer]);
 
   // =========================================
   // LOADING STATE
@@ -342,8 +442,6 @@ export default function Details() {
 
         <div className="detail-main">
 
-          {/* Poster */}
-
           <div
             className={`detail-poster-frame ${
               posterReady ? "is-ready" : ""
@@ -357,8 +455,6 @@ export default function Details() {
               alt={meta.name || "Poster"}
             />
           </div>
-
-          {/* Information */}
 
           <div className="detail-copy">
 
@@ -435,70 +531,52 @@ export default function Details() {
             TRAILER GALLERY
         ================================== */}
 
-        {trailers.length > 0 && (
-          <section className="metadata-panel trailer-section">
+        <section className="metadata-panel trailer-section">
 
-            <div className="section-heading">
-              <h2>
-                <Youtube size={19} />
-                Official trailers
-              </h2>
+          <div className="section-heading">
+            <h2>
+              <Youtube size={19} />
+              Official trailers
+            </h2>
 
-              <span>
-                {trailers.length} videos
-              </span>
-            </div>
+            <span>
+              {trailerLoading
+                ? "Searching..."
+                : `${trailers.length} videos`}
+            </span>
+          </div>
 
-            {/* Selected YouTube player */}
+          {trailerLoading && trailers.length === 0 && (
+            <div
+              className="trailer-grid trailer-loading-strip"
+              aria-label="Loading trailers"
+            >
+              {Array.from({ length: 3 }, (_, index) => (
+                <div
+                  className="trailer-skeleton"
+                  key={index}
+                >
+                  <div className="trailer-skeleton-image" />
 
-            {selectedTrailer && (
-              <div className="trailer-player">
-
-                <div className="trailer-player-frame">
-
-                  <iframe
-                    key={selectedTrailer.id}
-                    src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
-                      selectedTrailer.id
-                    )}?autoplay=1&rel=0`}
-                    title={selectedTrailer.title}
-                    loading="lazy"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    referrerPolicy="strict-origin-when-cross-origin"
-                    allowFullScreen
-                  />
-
-                </div>
-
-                <div className="trailer-player-info">
-                  <div>
-                    <b>{selectedTrailer.title}</b>
-
-                    <small>
-                      {selectedTrailer.type}
-                      {selectedTrailer.lang
-                        ? ` · ${selectedTrailer.lang.toUpperCase()}`
-                        : ""}
-                    </small>
+                  <div className="trailer-skeleton-lines">
+                    <span />
+                    <span />
                   </div>
-
-                  <button
-                    type="button"
-                    className="trailer-close"
-                    onClick={() => setSelectedTrailer(null)}
-                  >
-                    Close player
-                  </button>
                 </div>
+              ))}
+            </div>
+          )}
 
-              </div>
-            )}
+          {!trailerLoading && trailers.length === 0 && (
+            <p className="trailer-empty">
+              NO TRAILER AVAILABLE FOR NOW
+            </p>
+          )}
 
-            {/* Trailer thumbnails */}
-
+          {trailers.length > 0 && (
             <div className="trailer-grid">
 
-              {trailers.map((trailer, index) => (
+              {trailers.map(trailer => (
                 <button
                   type="button"
                   className={`trailer-card ${
@@ -530,9 +608,7 @@ export default function Details() {
 
                   <div className="trailer-card-info">
 
-                    <b>
-                      {trailer.title}
-                    </b>
+                    <b>{trailer.title}</b>
 
                     <small>
                       {trailer.type}
@@ -547,9 +623,9 @@ export default function Details() {
               ))}
 
             </div>
+          )}
 
-          </section>
-        )}
+        </section>
 
         {/* =================================
             PROVIDER IDENTIFIERS
@@ -681,6 +757,66 @@ export default function Details() {
         </details>
 
       </div>
+
+      {/* =====================================
+          TRAILER MODAL PLAYER
+      ====================================== */}
+
+      {selectedTrailer && (
+        <div
+          className="trailer-modal-backdrop"
+          onClick={() => setSelectedTrailer(null)}
+          role="presentation"
+        >
+          <div
+            className="trailer-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedTrailer.title}
+            onClick={event => event.stopPropagation()}
+          >
+
+            <div className="trailer-modal-header">
+
+              <div>
+                <b>{selectedTrailer.title}</b>
+
+                <small>
+                  {selectedTrailer.type}
+                  {selectedTrailer.lang
+                    ? ` · ${selectedTrailer.lang.toUpperCase()}`
+                    : ""}
+                </small>
+              </div>
+
+              <button
+                type="button"
+                className="trailer-modal-close"
+                onClick={() => setSelectedTrailer(null)}
+                aria-label="Close trailer player"
+              >
+                <X size={21} />
+              </button>
+
+            </div>
+
+            <div className="trailer-modal-frame">
+              <iframe
+                key={selectedTrailer.id}
+                src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
+                  selectedTrailer.id
+                )}?autoplay=1&rel=0`}
+                title={selectedTrailer.title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+              />
+            </div>
+
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
