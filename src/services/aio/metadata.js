@@ -2,20 +2,28 @@
 import { getMeta } from "./client.js";
 import { enrichMetadata } from "./enrichment.js";
 
-export async function fetchMetadata(type, id, signal) {
-  // Main AIO remains the primary metadata source.
-  const mainMeta = await getMeta(
+// Fetch only Main AIO metadata.
+// This allows the Details page to render without waiting for fallback.
+export async function fetchMainMetadata(type, id, signal) {
+  return getMeta(
     type,
     id,
     { signal }
   );
+}
 
-  // Return immediately if Main AIO has no valid metadata.
+// Keep the original function available for backward compatibility.
+export async function fetchMetadata(type, id, signal) {
+  const mainMeta = await fetchMainMetadata(
+    type,
+    id,
+    signal
+  );
+
   if (!mainMeta || typeof mainMeta !== "object") {
     return mainMeta;
   }
 
-  // Fill only missing assets using Fallback AIO.
   return enrichMetadata(
     mainMeta,
     type,
@@ -23,3 +31,6 @@ export async function fetchMetadata(type, id, signal) {
     signal
   );
 }
+
+// Export enrichment separately for background use.
+export { enrichMetadata };
