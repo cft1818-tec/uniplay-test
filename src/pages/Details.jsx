@@ -19,6 +19,11 @@ import {
   enrichMetadata
 } from "../services/aio/metadata.js";
 
+import {
+  getTrailerItems,
+  mergeMissingAssets
+} from "../services/aio/enrichment.js";
+
 import PosterImage from "../components/common/PosterImage.jsx";
 import RelatedItems from "../components/common/RelatedItems.jsx";
 
@@ -67,62 +72,36 @@ function preloadImage(url) {
 }
 
 /*
- * Normalize both AIO trailer arrays.
- * Merge trailers and trailerStreams without duplicates.
- */
-function getTrailerItems(meta) {
-  const sources = [
-    ...(Array.isArray(meta?.trailers)
-      ? meta.trailers
-      : []),
-
-    ...(Array.isArray(meta?.trailerStreams)
-      ? meta.trailerStreams
-      : [])
-  ];
-
-  const seen = new Set();
-
-  return sources
-    .map((trailer, index) => {
-      if (!trailer || typeof trailer !== "object") {
-        return null;
-      }
-
-      const ytId = String(
-        trailer.ytId ||
-        trailer.source ||
-        ""
-      ).trim();
-
-      if (!ytId || seen.has(ytId)) {
-        return null;
-      }
-
-      seen.add(ytId);
-
-      return {
-        id: ytId,
-        title:
-          trailer.name ||
-          trailer.title ||
-          `Trailer ${index + 1}`,
-        type: trailer.type || "Trailer",
-        lang: trailer.lang || ""
-      };
-    })
-    .filter(Boolean);
-}
-
-/*
  * Extract metadata from supported AIO response shapes.
  */
 function getMetadata(response) {
-  return (
-    response?.meta ??
-    response?.data?.meta ??
-    null
-  );
+  if (!response || typeof response !== "object") {
+    return null;
+  }
+
+  if (
+    response.meta &&
+    typeof response.meta === "object"
+  ) {
+    return response.meta;
+  }
+
+  if (
+    response.data?.meta &&
+    typeof response.data.meta === "object"
+  ) {
+    return response.data.meta;
+  }
+
+  if (
+    response.data &&
+    typeof response.data === "object"
+  ) {
+    return response.data;
+  }
+
+  // Also support a raw metadata object.
+  return response;
 }
 
 export default function Details() {
@@ -182,14 +161,15 @@ export default function Details() {
         setMeta(mainMeta);
         setLoading(false);
 
-        // Show trailer loading only when Main has no usable trailers.
+        // Show trailer loading only when Main has
+        // no usable YouTube trailers.
         const mainTrailers = getTrailerItems(mainMeta);
 
         if (mainTrailers.length === 0) {
           setTrailerLoading(true);
         }
 
-        // Step 3: Enrich missing assets in the background.
+        // Step 3: Enrich missing assets in background.
         try {
           const enrichedResponse = await enrichMetadata(
             mainResponse,
@@ -205,7 +185,18 @@ export default function Details() {
           const enrichedMeta = getMetadata(enrichedResponse);
 
           if (enrichedMeta) {
-            setMeta(enrichedMeta);
+            // Merge only missing assets.
+            // Preserve the currently displayed Main metadata.
+            setMeta(currentMeta => {
+              if (!currentMeta) {
+                return enrichedMeta;
+              }
+
+              return mergeMissingAssets(
+                currentMeta,
+                enrichedMeta
+              );
+            });
           }
         } catch (fallbackError) {
           if (
@@ -253,7 +244,15 @@ export default function Details() {
   }, [type, id]);
 
   // =========================================
+  // IMAGE URLS
+  // =========================================
+
+  const backgroundUrl = meta?.background;
+  const posterUrl = meta?.poster;
+
+  // =========================================
   // PRELOAD BACKDROP AND POSTER
+  // Only rerun when an image URL changes.
   // =========================================
 
   useEffect(() => {
@@ -269,12 +268,12 @@ export default function Details() {
         backgroundLoaded,
         posterLoaded
       ] = await Promise.all([
-        meta.background
-          ? preloadImage(meta.background)
+        backgroundUrl
+          ? preloadImage(backgroundUrl)
           : Promise.resolve(true),
 
-        meta.poster
-          ? preloadImage(meta.poster)
+        posterUrl
+          ? preloadImage(posterUrl)
           : Promise.resolve(true)
       ]);
 
@@ -289,7 +288,7 @@ export default function Details() {
     return () => {
       cancelled = true;
     };
-  }, [meta]);
+  }, [backgroundUrl, posterUrl]);
 
   // =========================================
   // TRAILER MODAL: ESCAPE + BODY SCROLL LOCK
