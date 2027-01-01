@@ -55,7 +55,7 @@ function isMissingPoster(poster) {
   );
 }
 
-// Fill only missing posters using Fallback AIO.
+// Enrich missing posters in the background.
 async function enrichCatalogPosters(
   metas,
   fallbackType,
@@ -73,15 +73,11 @@ async function enrichCatalogPosters(
 
   async function worker() {
     while (true) {
-      if (signal?.aborted) {
-        return;
-      }
+      if (signal?.aborted) return;
 
       const index = nextIndex++;
 
-      if (index >= metas.length) {
-        return;
-      }
+      if (index >= metas.length) return;
 
       const item = metas[index];
 
@@ -104,9 +100,7 @@ async function enrichCatalogPosters(
           { signal }
         );
 
-        if (signal?.aborted) {
-          return;
-        }
+        if (signal?.aborted) return;
 
         const fallbackMeta = response?.meta;
 
@@ -157,9 +151,12 @@ export default function useCatalog(catalog, selectedExtras = {}) {
   const skipRef = useRef(0);
   const busyRef = useRef(false);
   const hasMoreRef = useRef(true);
-  const controllerRef = useRef(null);
+
   const requestIdRef = useRef(0);
+  const generationRef = useRef(0);
+
   const activeExtrasRef = useRef(selectedExtras);
+  const activeControllersRef = useRef(new Set());
 
   const extrasKey = useMemo(
     () => JSON.stringify(selectedExtras),
@@ -173,7 +170,14 @@ export default function useCatalog(catalog, selectedExtras = {}) {
     if (!hasMoreRef.current && !reset) return;
 
     if (reset) {
-      controllerRef.current?.abort();
+      // Cancel previous page and background enrichment requests.
+      for (const activeController of activeControllersRef.current) {
+        activeController.abort();
+      }
+
+      activeControllersRef.current.clear();
+
+      generationRef.current++;
 
       skipRef.current = 0;
       hasMoreRef.current = true;
@@ -192,10 +196,15 @@ export default function useCatalog(catalog, selectedExtras = {}) {
     }
 
     const controller = new AbortController();
-    controllerRef.current = controller;
 
+    activeControllersRef.current.add(controller);
+
+    const generation = generationRef.current;
     const requestId = ++requestIdRef.current;
+
     const requestedSkip = reset ? 0 : skipRef.current;
+
+    let enrichmentPending = false;
 
     busyRef.current = true;
     setLoading(true);
@@ -215,7 +224,8 @@ export default function useCatalog(catalog, selectedExtras = {}) {
 
       if (
         controller.signal.aborted ||
-        requestId !== requestIdRef.current
+        requestId !== requestIdRef.current ||
+        generation !== generationRef.current
       ) {
         return;
       }
@@ -245,7 +255,8 @@ export default function useCatalog(catalog, selectedExtras = {}) {
           for (const country of otherCountries) {
             if (
               controller.signal.aborted ||
-              requestId !== requestIdRef.current
+              requestId !== requestIdRef.current ||
+              generation !== generationRef.current
             ) {
               return;
             }
@@ -264,7 +275,8 @@ export default function useCatalog(catalog, selectedExtras = {}) {
 
             if (
               controller.signal.aborted ||
-              requestId !== requestIdRef.current
+              requestId !== requestIdRef.current ||
+              generation !== generationRef.current
             ) {
               return;
             }
@@ -300,21 +312,8 @@ export default function useCatalog(catalog, selectedExtras = {}) {
 
       if (
         controller.signal.aborted ||
-        requestId !== requestIdRef.current
-      ) {
-        return;
-      }
-
-      // Enrich missing catalog posters only.
-      metas = await enrichCatalogPosters(
-        metas,
-        catalog.type,
-        controller.signal
-      );
-
-      if (
-        controller.signal.aborted ||
-        requestId !== requestIdRef.current
+        requestId !== requestIdRef.current ||
+        generation !== generationRef.current
       ) {
         return;
       }
@@ -351,6 +350,7 @@ export default function useCatalog(catalog, selectedExtras = {}) {
         uniqueMetas.push(item);
       }
 
+      // Render Main AIO items immediately.
       const nextItems = reset
         ? uniqueMetas
         : [...itemsRef.current, ...uniqueMetas];
@@ -358,22 +358,104 @@ export default function useCatalog(catalog, selectedExtras = {}) {
       itemsRef.current = nextItems;
       setItems(nextItems);
 
-      // Advance by the actual number returned by AIO.
-      skipRef.current = requestedSkip + metas.length;
+      // Advance using the catalogue's configured page size.
+      // Returned item count may be smaller than pageSize.
+      const configuredPageSize = Number(catalog.pageSize);
 
-      // AIO does not provide a reliable total count.
-      // Continue while the API returns new content.
-      const moreAvailable =
-        metas.length > 0 &&
-        uniqueMetas.length > 0;
+      const pageStep =
+        Number.isFinite(configuredPageSize) &&
+        configuredPageSize > 0
+          ? configuredPageSize
+          : metas.length;
+
+      skipRef.current = requestedSkip + pageStep;
+
+      // Continue if AIO returned content.
+      // Duplicate entries alone should not stop pagination.
+      const moreAvailable = metas.length > 0;
 
       hasMoreRef.current = moreAvailable;
       setHasMore(moreAvailable);
 
+      // Start poster enrichment without blocking the catalogue.
+      const hasMissingPosters = uniqueMetas.some(
+        item =>
+          isMissingPoster(item.poster) &&
+          item.id !== undefined &&
+          item.id !== null &&
+          item.id !== ""
+      );
+
+      if (hasMissingPosters) {
+        enrichmentPending = true;
+
+        enrichCatalogPosters(
+          uniqueMetas,
+          catalog.type,
+          controller.signal
+        )
+          .then(enrichedMetas => {
+            if (
+              controller.signal.aborted ||
+              generation !== generationRef.current
+            ) {
+              return;
+            }
+
+            const enrichedByKey = new Map();
+
+            for (const item of enrichedMetas) {
+              if (
+                item &&
+                !isMissingPoster(item.poster)
+              ) {
+                enrichedByKey.set(
+                  getItemKey(item, catalog.type),
+                  item.poster
+                );
+              }
+            }
+
+            if (enrichedByKey.size === 0) return;
+
+            const updatedItems = itemsRef.current.map(item => {
+              const key = getItemKey(item, catalog.type);
+              const fallbackPoster = enrichedByKey.get(key);
+
+              if (
+                fallbackPoster &&
+                isMissingPoster(item.poster)
+              ) {
+                return {
+                  ...item,
+                  poster: fallbackPoster
+                };
+              }
+
+              return item;
+            });
+
+            itemsRef.current = updatedItems;
+            setItems(updatedItems);
+          })
+          .catch(error => {
+            if (error?.name !== "AbortError") {
+              console.warn(
+                "[UNIPLAY] Background poster enrichment failed:",
+                error.message
+              );
+            }
+          })
+          .finally(() => {
+            activeControllersRef.current.delete(controller);
+          });
+      }
+
     } catch (err) {
       if (
         err.name !== "AbortError" &&
-        requestId === requestIdRef.current
+        requestId === requestIdRef.current &&
+        generation === generationRef.current
       ) {
         setError(
           err.message || "Could not load catalog."
@@ -383,6 +465,10 @@ export default function useCatalog(catalog, selectedExtras = {}) {
       if (requestId === requestIdRef.current) {
         busyRef.current = false;
         setLoading(false);
+      }
+
+      if (!enrichmentPending) {
+        activeControllersRef.current.delete(controller);
       }
     }
   }, [catalog, extrasKey]);
@@ -409,7 +495,14 @@ export default function useCatalog(catalog, selectedExtras = {}) {
 
     return () => {
       requestIdRef.current++;
-      controllerRef.current?.abort();
+      generationRef.current++;
+
+      for (const controller of activeControllersRef.current) {
+        controller.abort();
+      }
+
+      activeControllersRef.current.clear();
+
       busyRef.current = false;
     };
   }, [load]);
