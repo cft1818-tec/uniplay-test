@@ -155,114 +155,95 @@ export default function ContentRow({ catalog }) {
     hasMore && !loading && !error
   );
 
-  // Optimized edge motion and velocity-based blur.
+  // Lightweight horizontal edge effect.
+  // No continuous animation loop or per-frame layout measurements.
   useEffect(() => {
     const strip = stripRef.current;
 
     if (!strip) return;
 
-    const motionPreference = window.matchMedia?.(
-      "(prefers-reduced-motion: reduce)"
-    );
-
-    if (motionPreference?.matches) return;
-
-    // Cache card references instead of querying every frame.
     const cards = Array.from(
       strip.querySelectorAll(".content-card")
     );
 
     if (cards.length === 0) return;
 
+    const motionPreference = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)"
+    );
+
+    if (motionPreference?.matches) {
+      return;
+    }
+
     let frameId = null;
     let disposed = false;
-    let lastFrameTime = 0;
 
-    let previousScrollLeft = strip.scrollLeft;
-    let previousScrollTime = performance.now();
-
-    let scrollVelocity = 0;
-    let currentVelocity = 0;
-
-    const cardStates = new WeakMap();
+    let cardPositions = [];
 
     const clamp = (value, min, max) =>
       Math.max(min, Math.min(max, value));
 
-    const smoothStep = value => {
-      const x = clamp(value, 0, 1);
-      return x * x * (3 - 2 * x);
-    };
+    // Measure card positions only during initial setup or resize.
+    const refreshPositions = () => {
+      if (disposed) return;
 
-    const getCardState = card => {
-      let state = cardStates.get(card);
+      const stripRect = strip.getBoundingClientRect();
 
-      if (!state) {
-        state = {
-          intensity: 0,
-          blur: 0
+      cardPositions = cards.map(card => {
+        const rect = card.getBoundingClientRect();
+
+        return {
+          card,
+          left:
+            rect.left -
+            stripRect.left +
+            strip.scrollLeft,
+          width: rect.width
         };
+      });
 
-        cardStates.set(card, state);
-      }
-
-      return state;
+      scheduleUpdate();
     };
 
-    const updateCardMotion = timestamp => {
+    // Update only when the horizontal strip actually scrolls.
+    const updateEdgeEffect = () => {
       frameId = null;
 
       if (disposed) return;
 
-      const deltaTime = lastFrameTime
-        ? clamp(timestamp - lastFrameTime, 1, 40)
-        : 16.67;
-
-      lastFrameTime = timestamp;
-
-      // Read layout once before making any style changes.
-      const stripRect = strip.getBoundingClientRect();
+      const scrollLeft = strip.scrollLeft;
+      const viewportWidth = strip.clientWidth;
 
       const edgeZone = clamp(
-        stripRect.width * 0.16,
+        viewportWidth * 0.16,
         65,
         120
       );
 
-      const easing = 1 - Math.exp(-deltaTime / 65);
-      const blurEasing = 1 - Math.exp(-deltaTime / 30);
+      const viewportLeft = scrollLeft;
+      const viewportRight = scrollLeft + viewportWidth;
 
-      currentVelocity +=
-        (scrollVelocity - currentVelocity) *
-        (1 - Math.exp(-deltaTime / 45));
+      for (const position of cardPositions) {
+        const { card, left, width } = position;
 
-      scrollVelocity *= Math.exp(-deltaTime / 95);
-
-      const velocityBlur = clamp(
-        Math.abs(currentVelocity) * 0.38,
-        0,
-        0.65
-      );
-
-      // Phase 1: collect all geometry reads.
-      const measurements = cards.map(card => {
-        const rect = card.getBoundingClientRect();
+        const right = left + width;
 
         const visible =
-          rect.right > stripRect.left &&
-          rect.left < stripRect.right;
+          right > viewportLeft &&
+          left < viewportRight;
 
-        let targetIntensity = 0;
+        let intensity = 0;
 
         if (visible) {
           const leftDistance = Math.max(
             0,
-            rect.left - stripRect.left
+            left - viewportLeft
           );
 
           const rightDistance = Math.max(
             0,
-            stripRect.right - rect.right
+            viewportRight - right
           );
 
           const leftProgress = clamp(
@@ -277,115 +258,29 @@ export default function ContentRow({ catalog }) {
             1
           );
 
-          targetIntensity = smoothStep(
-            Math.max(leftProgress, rightProgress)
+          const progress = Math.max(
+            leftProgress,
+            rightProgress
           );
+
+          intensity =
+            progress * progress * (3 - 2 * progress);
         }
 
-        return {
-          card,
-          visible,
-          targetIntensity,
-          targetBlur: visible ? velocityBlur : 0
-        };
-      });
-
-      // Phase 2: update state and write styles.
-      let needsAnotherFrame = false;
-
-      for (const measurement of measurements) {
-        const {
-          card,
-          targetIntensity,
-          targetBlur
-        } = measurement;
-
-        const state = getCardState(card);
-
-        const previousIntensity = state.intensity;
-        const previousBlur = state.blur;
-
-        state.intensity +=
-          (targetIntensity - state.intensity) * easing;
-
-        state.blur +=
-          (targetBlur - state.blur) * blurEasing;
-
-        const intensityChanged =
-          Math.abs(state.intensity - previousIntensity) > 0.001;
-
-        const blurChanged =
-          Math.abs(state.blur - previousBlur) > 0.001;
-
-        // Avoid unnecessary style writes.
-        if (intensityChanged) {
-          card.style.setProperty(
-            "--edge-intensity",
-            state.intensity.toFixed(3)
-          );
-        }
-
-        if (blurChanged) {
-          card.style.setProperty(
-            "--motion-blur",
-            `${state.blur.toFixed(2)}px`
-          );
-        }
-
-        if (
-          Math.abs(targetIntensity - state.intensity) > 0.004 ||
-          Math.abs(targetBlur - state.blur) > 0.015
-        ) {
-          needsAnotherFrame = true;
-        }
-      }
-
-      if (
-        Math.abs(currentVelocity) > 0.015 ||
-        Math.abs(scrollVelocity) > 0.015
-      ) {
-        needsAnotherFrame = true;
-      }
-
-      if (needsAnotherFrame && !disposed) {
-        frameId = requestAnimationFrame(updateCardMotion);
-      }
-    };
-
-    const scheduleUpdate = () => {
-      if (disposed) return;
-
-      const now = performance.now();
-      const currentScrollLeft = strip.scrollLeft;
-
-      const elapsed = Math.max(
-        1,
-        now - previousScrollTime
-      );
-
-      const movement =
-        currentScrollLeft - previousScrollLeft;
-
-      const measuredVelocity =
-        Math.abs(movement) < 0.15
-          ? 0
-          : movement / elapsed;
-
-      scrollVelocity = clamp(
-        measuredVelocity,
-        -2.5,
-        2.5
-      );
-
-      previousScrollLeft = currentScrollLeft;
-      previousScrollTime = now;
-
-      if (frameId === null) {
-        frameId = requestAnimationFrame(
-          updateCardMotion
+        card.style.setProperty(
+          "--edge-intensity",
+          intensity.toFixed(3)
         );
       }
     };
+
+    function scheduleUpdate() {
+      if (disposed || frameId !== null) return;
+
+      frameId = requestAnimationFrame(
+        updateEdgeEffect
+      );
+    }
 
     strip.addEventListener(
       "scroll",
@@ -395,7 +290,7 @@ export default function ContentRow({ catalog }) {
 
     window.addEventListener(
       "resize",
-      scheduleUpdate,
+      refreshPositions,
       { passive: true }
     );
 
@@ -403,15 +298,13 @@ export default function ContentRow({ catalog }) {
 
     if (typeof ResizeObserver !== "undefined") {
       resizeObserver = new ResizeObserver(
-        scheduleUpdate
+        refreshPositions
       );
 
       resizeObserver.observe(strip);
     }
 
-    frameId = requestAnimationFrame(
-      updateCardMotion
-    );
+    refreshPositions();
 
     return () => {
       disposed = true;
@@ -423,13 +316,18 @@ export default function ContentRow({ catalog }) {
 
       window.removeEventListener(
         "resize",
-        scheduleUpdate
+        refreshPositions
       );
 
       resizeObserver?.disconnect();
 
       if (frameId !== null) {
         cancelAnimationFrame(frameId);
+      }
+
+      // Reset card styles when this effect is removed.
+      for (const card of cards) {
+        card.style.removeProperty("--edge-intensity");
       }
     };
   }, [items.length]);
