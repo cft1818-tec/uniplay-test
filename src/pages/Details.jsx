@@ -8,7 +8,9 @@ import {
   Clapperboard,
   Film,
   Globe2,
-  Star
+  Play,
+  Star,
+  Youtube
 } from "lucide-react";
 
 import { fetchMetadata } from "../services/aio/metadata.js";
@@ -18,7 +20,6 @@ import RelatedItems from "../components/common/RelatedItems.jsx";
 
 /*
  * Preload and decode images before revealing them.
- * This reduces visible image pop-in during transitions.
  */
 function preloadImage(url) {
   if (!url) {
@@ -61,6 +62,59 @@ function preloadImage(url) {
   });
 }
 
+/*
+ * Normalize AIO trailer data.
+ *
+ * Supports:
+ * - meta.trailers
+ * - meta.trailerStreams
+ */
+function getTrailerItems(meta) {
+  const primary = Array.isArray(meta?.trailers)
+    ? meta.trailers
+    : [];
+
+  const secondary = Array.isArray(meta?.trailerStreams)
+    ? meta.trailerStreams
+    : [];
+
+  const source = primary.length > 0
+    ? primary
+    : secondary;
+
+  const seen = new Set();
+
+  return source
+    .map((trailer, index) => {
+      if (!trailer || typeof trailer !== "object") {
+        return null;
+      }
+
+      const ytId = String(
+        trailer.ytId ||
+        trailer.source ||
+        ""
+      ).trim();
+
+      if (!ytId || seen.has(ytId)) {
+        return null;
+      }
+
+      seen.add(ytId);
+
+      return {
+        id: ytId,
+        title:
+          trailer.name ||
+          trailer.title ||
+          `Trailer ${index + 1}`,
+        type: trailer.type || "Trailer",
+        lang: trailer.lang || ""
+      };
+    })
+    .filter(Boolean);
+}
+
 export default function Details() {
   const { type, id } = useParams();
 
@@ -70,6 +124,8 @@ export default function Details() {
 
   const [backgroundReady, setBackgroundReady] = useState(false);
   const [posterReady, setPosterReady] = useState(false);
+
+  const [selectedTrailer, setSelectedTrailer] = useState(null);
 
   // =========================================
   // FETCH METADATA
@@ -81,6 +137,7 @@ export default function Details() {
     setLoading(true);
     setMeta(null);
     setError("");
+    setSelectedTrailer(null);
 
     setBackgroundReady(false);
     setPosterReady(false);
@@ -217,6 +274,8 @@ export default function Details() {
   const videos = Array.isArray(meta.videos)
     ? meta.videos
     : [];
+
+  const trailers = getTrailerItems(meta);
 
   const seasons = [
     ...new Set(
@@ -371,6 +430,126 @@ export default function Details() {
 
           </div>
         </div>
+
+        {/* =================================
+            TRAILER GALLERY
+        ================================== */}
+
+        {trailers.length > 0 && (
+          <section className="metadata-panel trailer-section">
+
+            <div className="section-heading">
+              <h2>
+                <Youtube size={19} />
+                Official trailers
+              </h2>
+
+              <span>
+                {trailers.length} videos
+              </span>
+            </div>
+
+            {/* Selected YouTube player */}
+
+            {selectedTrailer && (
+              <div className="trailer-player">
+
+                <div className="trailer-player-frame">
+
+                  <iframe
+                    key={selectedTrailer.id}
+                    src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
+                      selectedTrailer.id
+                    )}?autoplay=1&rel=0`}
+                    title={selectedTrailer.title}
+                    loading="lazy"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allowFullScreen
+                  />
+
+                </div>
+
+                <div className="trailer-player-info">
+                  <div>
+                    <b>{selectedTrailer.title}</b>
+
+                    <small>
+                      {selectedTrailer.type}
+                      {selectedTrailer.lang
+                        ? ` · ${selectedTrailer.lang.toUpperCase()}`
+                        : ""}
+                    </small>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="trailer-close"
+                    onClick={() => setSelectedTrailer(null)}
+                  >
+                    Close player
+                  </button>
+                </div>
+
+              </div>
+            )}
+
+            {/* Trailer thumbnails */}
+
+            <div className="trailer-grid">
+
+              {trailers.map((trailer, index) => (
+                <button
+                  type="button"
+                  className={`trailer-card ${
+                    selectedTrailer?.id === trailer.id
+                      ? "is-selected"
+                      : ""
+                  }`}
+                  key={trailer.id}
+                  onClick={() => setSelectedTrailer(trailer)}
+                  aria-label={`Play ${trailer.title}`}
+                >
+
+                  <div className="trailer-thumbnail">
+
+                    <img
+                      src={`https://i.ytimg.com/vi/${encodeURIComponent(
+                        trailer.id
+                      )}/hqdefault.jpg`}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                    />
+
+                    <span className="trailer-play-icon">
+                      <Play size={23} fill="currentColor" />
+                    </span>
+
+                  </div>
+
+                  <div className="trailer-card-info">
+
+                    <b>
+                      {trailer.title}
+                    </b>
+
+                    <small>
+                      {trailer.type}
+                      {trailer.lang
+                        ? ` · ${trailer.lang.toUpperCase()}`
+                        : ""}
+                    </small>
+
+                  </div>
+
+                </button>
+              ))}
+
+            </div>
+
+          </section>
+        )}
 
         {/* =================================
             PROVIDER IDENTIFIERS
