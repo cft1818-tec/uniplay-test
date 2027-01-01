@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import { getCatalogPage } from "../services/aio/catalog.js";
+import { getFallbackMeta } from "../services/aio/fallback.js";
 
 function getCountryFilter(catalog) {
   if (catalog?.id !== "tmdb.airing_today_series") {
@@ -41,6 +42,105 @@ function getCountryFilter(catalog) {
 
 function getItemKey(item, fallbackType) {
   return `${item.type || fallbackType}:${item.id}`;
+}
+
+function isMissingPoster(poster) {
+  return (
+    poster === undefined ||
+    poster === null ||
+    (
+      typeof poster === "string" &&
+      poster.trim() === ""
+    )
+  );
+}
+
+// Fill only missing posters using Fallback AIO.
+async function enrichCatalogPosters(
+  metas,
+  fallbackType,
+  signal
+) {
+  if (!Array.isArray(metas) || metas.length === 0) {
+    return metas;
+  }
+
+  const enrichedMetas = [...metas];
+
+  let nextIndex = 0;
+
+  const workerCount = Math.min(3, metas.length);
+
+  async function worker() {
+    while (true) {
+      if (signal?.aborted) {
+        return;
+      }
+
+      const index = nextIndex++;
+
+      if (index >= metas.length) {
+        return;
+      }
+
+      const item = metas[index];
+
+      if (
+        !item ||
+        item.id === undefined ||
+        item.id === null ||
+        item.id === "" ||
+        !isMissingPoster(item.poster)
+      ) {
+        continue;
+      }
+
+      const itemType = item.type || fallbackType;
+
+      try {
+        const response = await getFallbackMeta(
+          itemType,
+          item.id,
+          { signal }
+        );
+
+        if (signal?.aborted) {
+          return;
+        }
+
+        const fallbackMeta = response?.meta;
+
+        if (
+          fallbackMeta &&
+          !isMissingPoster(fallbackMeta.poster)
+        ) {
+          enrichedMetas[index] = {
+            ...item,
+            poster: fallbackMeta.poster
+          };
+        }
+
+      } catch (error) {
+        if (error?.name === "AbortError") {
+          return;
+        }
+
+        console.warn(
+          `[UNIPLAY] Fallback poster failed for ${itemType}:${item.id}:`,
+          error.message
+        );
+      }
+    }
+  }
+
+  await Promise.all(
+    Array.from(
+      { length: workerCount },
+      () => worker()
+    )
+  );
+
+  return enrichedMetas;
 }
 
 export default function useCatalog(catalog, selectedExtras = {}) {
@@ -197,6 +297,20 @@ export default function useCatalog(catalog, selectedExtras = {}) {
           }
         }
       }
+
+      if (
+        controller.signal.aborted ||
+        requestId !== requestIdRef.current
+      ) {
+        return;
+      }
+
+      // Enrich missing catalog posters only.
+      metas = await enrichCatalogPosters(
+        metas,
+        catalog.type,
+        controller.signal
+      );
 
       if (
         controller.signal.aborted ||
