@@ -17,6 +17,21 @@ function isMissing(value) {
   return false;
 }
 
+function unwrapMeta(response) {
+  if (!response || typeof response !== "object") {
+    return null;
+  }
+
+  if (
+    response.meta &&
+    typeof response.meta === "object"
+  ) {
+    return response.meta;
+  }
+
+  return response;
+}
+
 function getMissingAssets(meta) {
   return {
     poster: isMissing(meta?.poster),
@@ -30,19 +45,39 @@ function hasMissingAssets(missing) {
   return Object.values(missing).some(Boolean);
 }
 
+function normalizeTmdbId(id) {
+  const value = String(id).trim();
+
+  if (!value) {
+    return null;
+  }
+
+  return value.startsWith("tmdb:")
+    ? value
+    : `tmdb:${value}`;
+}
+
 function getFallbackIds(meta, originalId) {
   const candidates = [];
 
   if (meta?._tmdbId) {
-    candidates.push(`tmdb:${meta._tmdbId}`);
+    const tmdbId = normalizeTmdbId(meta._tmdbId);
+
+    if (tmdbId) {
+      candidates.push(tmdbId);
+    }
   }
 
   if (meta?._imdbId) {
-    candidates.push(String(meta._imdbId));
+    candidates.push(String(meta._imdbId).trim());
   }
 
-  if (originalId) {
-    candidates.push(String(originalId));
+  if (originalId !== undefined && originalId !== null) {
+    const value = String(originalId).trim();
+
+    if (value) {
+      candidates.push(value);
+    }
   }
 
   return [...new Set(candidates)];
@@ -51,7 +86,10 @@ function getFallbackIds(meta, originalId) {
 function mergeMissingAssets(mainMeta, fallbackMeta) {
   const merged = { ...mainMeta };
 
-  if (isMissing(merged.poster) && !isMissing(fallbackMeta?.poster)) {
+  if (
+    isMissing(merged.poster) &&
+    !isMissing(fallbackMeta?.poster)
+  ) {
     merged.poster = fallbackMeta.poster;
   }
 
@@ -80,19 +118,21 @@ function mergeMissingAssets(mainMeta, fallbackMeta) {
 }
 
 export async function enrichMetadata(
-  mainMeta,
+  mainResponse,
   type,
   originalId,
   signal
 ) {
-  if (!mainMeta || typeof mainMeta !== "object") {
-    return mainMeta;
+  const mainMeta = unwrapMeta(mainResponse);
+
+  if (!mainMeta) {
+    return mainResponse;
   }
 
   const missing = getMissingAssets(mainMeta);
 
   if (!hasMissingAssets(missing)) {
-    return mainMeta;
+    return mainResponse;
   }
 
   const fallbackIds = getFallbackIds(
@@ -101,7 +141,7 @@ export async function enrichMetadata(
   );
 
   if (fallbackIds.length === 0) {
-    return mainMeta;
+    return mainResponse;
   }
 
   let enrichedMeta = mainMeta;
@@ -121,13 +161,22 @@ export async function enrichMetadata(
     }
 
     try {
-      const fallbackMeta = await getFallbackMeta(
+      const fallbackResponse = await getFallbackMeta(
         type,
         fallbackId,
         { signal }
       );
 
-      if (!fallbackMeta || typeof fallbackMeta !== "object") {
+      if (signal?.aborted) {
+        throw new DOMException(
+          "The operation was aborted.",
+          "AbortError"
+        );
+      }
+
+      const fallbackMeta = unwrapMeta(fallbackResponse);
+
+      if (!fallbackMeta) {
         continue;
       }
 
@@ -143,9 +192,20 @@ export async function enrichMetadata(
 
       console.warn(
         `[UNIPLAY] Fallback metadata failed for ${fallbackId}:`,
-        error.message
+        error?.message || error
       );
     }
+  }
+
+  // Preserve the original AIO response structure.
+  if (
+    mainResponse.meta &&
+    typeof mainResponse.meta === "object"
+  ) {
+    return {
+      ...mainResponse,
+      meta: enrichedMeta
+    };
   }
 
   return enrichedMeta;
