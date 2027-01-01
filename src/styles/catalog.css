@@ -40,13 +40,13 @@
   scrollbar-color: #343741 transparent;
 
   -webkit-overflow-scrolling: touch;
+
+  /* Keep horizontal overscroll local without
+     restricting normal vertical page gestures. */
   overscroll-behavior-x: contain;
-  overscroll-behavior-y: none;
 
   scroll-behavior: auto;
   overflow-anchor: none;
-
-  touch-action: pan-x pan-y;
 }
 
 .card-strip::-webkit-scrollbar {
@@ -73,24 +73,16 @@
   min-width: 0;
 
   --edge-intensity: 0;
-  --motion-blur: 0px;
 
-  opacity: calc(1 - var(--edge-intensity) * 0.28);
+  opacity: calc(1 - var(--edge-intensity) * 0.22);
 
   transform: translate3d(
     0,
-    calc(var(--edge-intensity) * 5px),
+    calc(var(--edge-intensity) * 4px),
     0
   );
 
-  filter: blur(var(--motion-blur));
-
   transform-origin: center center;
-
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-
-  contain: layout style;
 
   -webkit-tap-highlight-color: transparent;
 
@@ -122,6 +114,7 @@
   object-fit: cover;
 
   transform: translateZ(0);
+
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 
@@ -139,7 +132,9 @@
   }
 }
 
-/* Card information */
+/* =========================================
+   CARD INFORMATION
+========================================= */
 
 .card-info {
   padding: 8px 2px 0;
@@ -405,7 +400,7 @@
   overflow-y: hidden;
 
   scroll-behavior: auto;
-  overscroll-behavior-inline: contain;
+  overscroll-behavior-x: contain;
 
   -webkit-overflow-scrolling: touch;
   overflow-anchor: none;
