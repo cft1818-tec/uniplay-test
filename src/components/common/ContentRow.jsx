@@ -155,17 +155,24 @@ export default function ContentRow({ catalog }) {
     hasMore && !loading && !error
   );
 
-  // Premium edge motion and velocity-based blur.
+  // Optimized edge motion and velocity-based blur.
   useEffect(() => {
     const strip = stripRef.current;
 
     if (!strip) return;
 
-    const reduceMotion = window.matchMedia?.(
+    const motionPreference = window.matchMedia?.(
       "(prefers-reduced-motion: reduce)"
-    ).matches;
+    );
 
-    if (reduceMotion) return;
+    if (motionPreference?.matches) return;
+
+    // Cache card references instead of querying every frame.
+    const cards = Array.from(
+      strip.querySelectorAll(".content-card")
+    );
+
+    if (cards.length === 0) return;
 
     let frameId = null;
     let disposed = false;
@@ -179,9 +186,8 @@ export default function ContentRow({ catalog }) {
 
     const cardStates = new WeakMap();
 
-    const clamp = (value, min, max) => {
-      return Math.max(min, Math.min(max, value));
-    };
+    const clamp = (value, min, max) =>
+      Math.max(min, Math.min(max, value));
 
     const smoothStep = value => {
       const x = clamp(value, 0, 1);
@@ -214,6 +220,7 @@ export default function ContentRow({ catalog }) {
 
       lastFrameTime = timestamp;
 
+      // Read layout once before making any style changes.
       const stripRect = strip.getBoundingClientRect();
 
       const edgeZone = clamp(
@@ -222,13 +229,9 @@ export default function ContentRow({ catalog }) {
         120
       );
 
-      const cards = strip.querySelectorAll(
-        ".content-card"
-      );
+      const easing = 1 - Math.exp(-deltaTime / 65);
+      const blurEasing = 1 - Math.exp(-deltaTime / 30);
 
-      const easing = 1 - Math.exp(-deltaTime / 85);
-
-      // Smoothly decay motion velocity.
       currentVelocity +=
         (scrollVelocity - currentVelocity) *
         (1 - Math.exp(-deltaTime / 45));
@@ -241,16 +244,13 @@ export default function ContentRow({ catalog }) {
         0.65
       );
 
-      let needsAnotherFrame = false;
-
-      cards.forEach(card => {
+      // Phase 1: collect all geometry reads.
+      const measurements = cards.map(card => {
         const rect = card.getBoundingClientRect();
 
         const visible =
           rect.right > stripRect.left &&
           rect.left < stripRect.right;
-
-        const state = getCardState(card);
 
         let targetIntensity = 0;
 
@@ -277,55 +277,77 @@ export default function ContentRow({ catalog }) {
             1
           );
 
-          const edgeProgress = Math.max(
-            leftProgress,
-            rightProgress
+          targetIntensity = smoothStep(
+            Math.max(leftProgress, rightProgress)
           );
-
-          // Smooth edge falloff without a sudden visual step.
-          targetIntensity = smoothStep(edgeProgress);
         }
 
-        const targetBlur = visible
-          ? velocityBlur
-          : 0;
+        return {
+          card,
+          visible,
+          targetIntensity,
+          targetBlur: visible ? velocityBlur : 0
+        };
+      });
+
+      // Phase 2: update state and write styles.
+      let needsAnotherFrame = false;
+
+      for (const measurement of measurements) {
+        const {
+          card,
+          targetIntensity,
+          targetBlur
+        } = measurement;
+
+        const state = getCardState(card);
+
+        const previousIntensity = state.intensity;
+        const previousBlur = state.blur;
 
         state.intensity +=
           (targetIntensity - state.intensity) * easing;
 
         state.blur +=
-          (targetBlur - state.blur) *
-          (1 - Math.exp(-deltaTime / 38));
+          (targetBlur - state.blur) * blurEasing;
 
-        if (Math.abs(
-          targetIntensity - state.intensity
-        ) > 0.001) {
-          needsAnotherFrame = true;
+        const intensityChanged =
+          Math.abs(state.intensity - previousIntensity) > 0.001;
+
+        const blurChanged =
+          Math.abs(state.blur - previousBlur) > 0.001;
+
+        // Avoid unnecessary style writes.
+        if (intensityChanged) {
+          card.style.setProperty(
+            "--edge-intensity",
+            state.intensity.toFixed(3)
+          );
         }
 
-        if (state.blur > 0.01) {
-          needsAnotherFrame = true;
+        if (blurChanged) {
+          card.style.setProperty(
+            "--motion-blur",
+            `${state.blur.toFixed(2)}px`
+          );
         }
 
-        card.style.setProperty(
-          "--edge-intensity",
-          state.intensity.toFixed(4)
-        );
-
-        card.style.setProperty(
-          "--motion-blur",
-          `${state.blur.toFixed(3)}px`
-        );
-      });
+        if (
+          Math.abs(targetIntensity - state.intensity) > 0.004 ||
+          Math.abs(targetBlur - state.blur) > 0.015
+        ) {
+          needsAnotherFrame = true;
+        }
+      }
 
       if (
-        Math.abs(currentVelocity) > 0.01 ||
-        Math.abs(scrollVelocity) > 0.01
+        Math.abs(currentVelocity) > 0.015 ||
+        Math.abs(scrollVelocity) > 0.015
       ) {
         needsAnotherFrame = true;
       }
 
-      if (needsAnotherFrame) {
+      if (needsAnotherFrame && !disposed) {
         frameId = requestAnimationFrame(updateCardMotion);
       }
     };
@@ -344,7 +366,6 @@ export default function ContentRow({ catalog }) {
       const movement =
         currentScrollLeft - previousScrollLeft;
 
-      // Filter tiny scroll noise.
       const measuredVelocity =
         Math.abs(movement) < 0.15
           ? 0
@@ -388,7 +409,6 @@ export default function ContentRow({ catalog }) {
       resizeObserver.observe(strip);
     }
 
-    // Initial edge calculation.
     frameId = requestAnimationFrame(
       updateCardMotion
     );
