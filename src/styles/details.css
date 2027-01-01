@@ -1223,3 +1223,362 @@
     transition: none !important;
   }
 }
+
+/* =========================================
+   UNIPLAY — RESPONSIVE TRAILER SLIDER
+========================================= */
+
+.trailer-grid {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+
+  width: 100%;
+
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  padding: 3px 2px 12px;
+
+  scrollbar-width: thin;
+  scrollbar-color: #343741 transparent;
+
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+
+  scroll-behavior: auto;
+  scroll-snap-type: x proximity;
+}
+
+.trailer-grid::-webkit-scrollbar {
+  height: 4px;
+}
+
+.trailer-grid::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.trailer-grid::-webkit-scrollbar-thumb {
+  background: #343741;
+  border-radius: 10px;
+}
+
+.trailer-card {
+  flex: 0 0 clamp(210px, 27vw, 300px);
+  width: auto;
+  min-width: 0;
+
+  scroll-snap-align: start;
+}
+
+/* =========================================
+   TRAILER LOADING SKELETON
+========================================= */
+
+.trailer-skeleton {
+  flex: 0 0 clamp(210px, 27vw, 300px);
+
+  min-width: 0;
+
+  overflow: hidden;
+
+  background: #0c0e13;
+
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: 8px;
+}
+
+.trailer-skeleton-image {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+
+  background: linear-gradient(
+    100deg,
+    #15171d 20%,
+    #252832 40%,
+    #15171d 60%
+  );
+
+  background-size: 200% 100%;
+
+  animation: trailerSkeletonShimmer 1.5s infinite;
+}
+
+.trailer-skeleton-lines {
+  display: grid;
+  gap: 9px;
+
+  padding: 13px;
+}
+
+.trailer-skeleton-lines span {
+  display: block;
+
+  height: 8px;
+
+  border-radius: 5px;
+
+  background: #252832;
+}
+
+.trailer-skeleton-lines span:first-child {
+  width: 85%;
+}
+
+.trailer-skeleton-lines span:last-child {
+  width: 45%;
+}
+
+@keyframes trailerSkeletonShimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+/* =========================================
+   NO TRAILER STATE
+========================================= */
+
+.trailer-empty {
+  margin: 0;
+
+  padding: 25px 15px;
+
+  text-align: center;
+
+  color: var(--muted);
+
+  font-size: 11px;
+  font-weight: 700;
+
+  letter-spacing: .8px;
+
+  border: 1px dashed rgba(255,255,255,.12);
+  border-radius: 8px;
+
+  background: rgba(255,255,255,.025);
+}
+
+/* =========================================
+   TRAILER MODAL
+========================================= */
+
+.trailer-modal-backdrop {
+  position: fixed;
+  z-index: 9999;
+
+  inset: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 20px;
+
+  background: rgba(0,0,0,.78);
+
+  backdrop-filter: blur(13px);
+  -webkit-backdrop-filter: blur(13px);
+
+  animation: trailerModalBackdropEnter 180ms ease both;
+}
+
+.trailer-modal {
+  width: min(900px, 100%);
+
+  overflow: hidden;
+
+  background: #101217;
+
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 11px;
+
+  box-shadow: 0 25px 90px rgba(0,0,0,.65);
+
+  animation: trailerModalEnter 250ms
+    cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.trailer-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 15px;
+
+  padding: 13px 16px;
+
+  background: #151820;
+
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+
+.trailer-modal-header > div {
+  min-width: 0;
+}
+
+.trailer-modal-header b {
+  display: block;
+
+  color: #fff;
+
+  font-size: 12px;
+  line-height: 1.5;
+
+  overflow-wrap: anywhere;
+}
+
+.trailer-modal-header small {
+  display: block;
+
+  margin-top: 4px;
+
+  color: var(--muted);
+
+  font-size: 9px;
+}
+
+.trailer-modal-close {
+  flex: 0 0 36px;
+
+  width: 36px;
+  height: 36px;
+
+  display: grid;
+  place-items: center;
+
+  color: #d7d9df;
+
+  background: #ffffff0b;
+
+  border: 1px solid #ffffff18;
+  border-radius: 7px;
+
+  cursor: pointer;
+
+  transition:
+    color 180ms ease,
+    background 180ms ease,
+    border-color 180ms ease;
+}
+
+.trailer-modal-close:hover {
+  color: #fff;
+
+  background: #e5091420;
+
+  border-color: #e5091470;
+}
+
+/* =========================================
+   MODAL VIDEO
+========================================= */
+
+.trailer-modal-frame {
+  position: relative;
+
+  width: 100%;
+
+  aspect-ratio: 16 / 9;
+
+  background: #000;
+}
+
+.trailer-modal-frame iframe {
+  position: absolute;
+
+  inset: 0;
+
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  border: 0;
+}
+
+/* =========================================
+   MODAL ANIMATIONS
+========================================= */
+
+@keyframes trailerModalBackdropEnter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes trailerModalEnter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 768px) {
+  .trailer-card,
+  .trailer-skeleton {
+    flex-basis: 250px;
+  }
+
+  .trailer-modal-backdrop {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .trailer-card,
+  .trailer-skeleton {
+    flex-basis: 76vw;
+  }
+
+  .trailer-grid {
+    gap: 11px;
+  }
+
+  .trailer-modal-backdrop {
+    padding: 10px;
+  }
+
+  .trailer-modal-header {
+    padding: 10px 12px;
+  }
+}
+
+/* =========================================
+   REDUCED MOTION
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .trailer-skeleton-image {
+    animation: none !important;
+  }
+
+  .trailer-modal-backdrop,
+  .trailer-modal {
+    animation: none !important;
+  }
+
+  .trailer-card,
+  .trailer-thumbnail img,
+  .trailer-play-icon,
+  .trailer-modal-close {
+    transition: none !important;
+  }
+}
