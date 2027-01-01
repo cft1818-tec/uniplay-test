@@ -1,6 +1,8 @@
+
 name = "uniplay-test"
 compatibility_date = "2026-12-30"
 pages_build_output_dir = "./dist"
 
 [vars]
 AIO_BASE_URL = "https://aiometadata.elfhosted.com/stremio/bf371cf2-f5bf-47e1-81bd-35caf32d1e09/"
+AIO_FALLBACK_BASE_URL = "https://aiometadata.elfhosted.com/stremio/93e24fa1-c33e-4873-90cf-05aade263ed1/"
