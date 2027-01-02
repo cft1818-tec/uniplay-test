@@ -24,7 +24,7 @@ import NotFound from "./pages/NotFound.jsx";
 import SearchBar from "./components/search/SearchBar.jsx";
 
 const ADSTERRA_SCRIPT_URL =
-  "https://aarems.org/1/05077d41159b882a4c0c5d263dfe3b4d";
+  "https://abscloud.org/1/17532c04c474ed75f79007cb41567e21";
 
 const ADSTERRA_SCRIPT_SELECTOR =
   'script[data-uniplay-adsterra="true"]';
