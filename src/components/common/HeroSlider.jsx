@@ -13,36 +13,93 @@ import {
   getHeroDetailsUrl
 } from "../../services/hero.js";
 
-/*
- * Image preload cache.
- * Once an image is loaded, it can be reused without
- * downloading it again during slide navigation.
- */
+const SLIDE_INTERVAL = 6000;
+const TRANSITION_DURATION = 1300;
+
+// Shared image cache prevents repeated downloads.
 const imageCache = new Map();
 
 function preloadImage(url) {
   if (!url) return Promise.resolve(false);
 
-  if (imageCache.has(url)) {
-    return imageCache.get(url);
-  }
+  const cached = imageCache.get(url);
+
+  if (cached) return cached;
 
   const promise = new Promise(resolve => {
     const image = new Image();
+    let settled = false;
 
-    image.onload = () => resolve(true);
-    image.onerror = () => resolve(false);
+    const finish = result => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+
+    image.onload = async () => {
+      try {
+        if (typeof image.decode === "function") {
+          await image.decode();
+        }
+
+        finish(image.naturalWidth > 0);
+      } catch {
+        // Some browsers reject decode even after a successful load.
+        finish(image.naturalWidth > 0);
+      }
+    };
+
+    image.onerror = () => finish(false);
 
     image.src = url;
 
     if (image.complete) {
-      resolve(image.naturalWidth > 0);
+      if (image.naturalWidth > 0) {
+        if (typeof image.decode === "function") {
+          image.decode()
+            .then(() => finish(true))
+            .catch(() => finish(image.naturalWidth > 0));
+        } else {
+          finish(true);
+        }
+      } else {
+        finish(false);
+      }
     }
   });
 
   imageCache.set(url, promise);
 
+  // Remove failed entries so a later attempt can retry.
+  promise.then(success => {
+    if (!success && imageCache.get(url) === promise) {
+      imageCache.delete(url);
+    }
+  });
+
   return promise;
+}
+
+function preloadSlide(item) {
+  if (!item) {
+    return Promise.resolve({
+      backdropReady: false,
+      logoReady: false
+    });
+  }
+
+  return Promise.all([
+    item.backdrop
+      ? preloadImage(item.backdrop)
+      : Promise.resolve(false),
+
+    item.logo
+      ? preloadImage(item.logo)
+      : Promise.resolve(false)
+  ]).then(([backdropReady, logoReady]) => ({
+    backdropReady,
+    logoReady
+  }));
 }
 
 export default function HeroSlider() {
@@ -54,7 +111,6 @@ export default function HeroSlider() {
 
   const [logoFailed, setLogoFailed] = useState(false);
 
-  // Background image layers.
   const [currentBackdrop, setCurrentBackdrop] = useState("");
   const [previousBackdrop, setPreviousBackdrop] = useState("");
 
@@ -62,7 +118,7 @@ export default function HeroSlider() {
   const transitionLock = useRef(false);
   const cleanupTimer = useRef(null);
 
-  // Fetch Hero API and preload first backdrop.
+  // Fetch Hero API and prepare the first slide.
   useEffect(() => {
     const controller = new AbortController();
 
@@ -77,18 +133,18 @@ export default function HeroSlider() {
 
         if (controller.signal.aborted) return;
 
-        if (!data.length) {
+        if (!Array.isArray(data) || data.length === 0) {
           setItems([]);
           return;
         }
 
-        const firstBackdrop = data[0]?.backdrop || "";
-
-        if (firstBackdrop) {
-          await preloadImage(firstBackdrop);
-        }
+        const firstSlide = await preloadSlide(data[0]);
 
         if (controller.signal.aborted) return;
+
+        const firstBackdrop = firstSlide.backdropReady
+          ? data[0]?.backdrop || ""
+          : "";
 
         currentBackdropRef.current = firstBackdrop;
 
@@ -96,12 +152,13 @@ export default function HeroSlider() {
         setPreviousBackdrop("");
         setItems(data);
         setActiveIndex(0);
+        setLogoFailed(
+          Boolean(data[0]?.logo && !firstSlide.logoReady)
+        );
 
-        // Start preloading the next slide in the background.
-        const nextBackdrop = data[1]?.backdrop;
-
-        if (nextBackdrop) {
-          preloadImage(nextBackdrop);
+        // Prepare the next slide without blocking the current one.
+        if (data.length > 1) {
+          preloadSlide(data[1]);
         }
       } catch (err) {
         if (
@@ -130,11 +187,13 @@ export default function HeroSlider() {
     };
   }, []);
 
-  // Change slide only after the target backdrop is preloaded.
+  // Change slide after its images are ready.
   const changeSlide = useCallback(async index => {
     if (
       transitionLock.current ||
       !items.length ||
+      index < 0 ||
+      index >= items.length ||
       index === activeIndex
     ) {
       return;
@@ -147,65 +206,66 @@ export default function HeroSlider() {
     transitionLock.current = true;
 
     try {
-      const nextBackdrop = target.backdrop || "";
+      const prepared = await preloadSlide(target);
 
-      // Wait for the next image before changing the slide.
-      const imageReady = nextBackdrop
-        ? await preloadImage(nextBackdrop)
-        : true;
-
-      // Avoid replacing a working background with a broken image.
-      if (nextBackdrop && !imageReady) {
-        setActiveIndex(index);
-        setLogoFailed(false);
+      // Do not update the slide if its requested backdrop failed.
+      if (target.backdrop && !prepared.backdropReady) {
         return;
       }
 
-      // Save the outgoing background for crossfade.
-      const outgoingBackdrop = currentBackdropRef.current;
+      const nextBackdrop = prepared.backdropReady
+        ? target.backdrop || ""
+        : "";
 
       if (cleanupTimer.current) {
         clearTimeout(cleanupTimer.current);
       }
+
+      const outgoingBackdrop = currentBackdropRef.current;
 
       setPreviousBackdrop(outgoingBackdrop);
       setCurrentBackdrop(nextBackdrop);
 
       currentBackdropRef.current = nextBackdrop;
 
-      // Update slide content after image preload.
-      setActiveIndex(index);
-      setLogoFailed(false);
+      setLogoFailed(
+        Boolean(target.logo && !prepared.logoReady)
+      );
 
-      // Remove the outgoing image after the animation.
+      setActiveIndex(index);
+
+      // Keep the outgoing image until the crossfade is complete.
       cleanupTimer.current = setTimeout(() => {
         setPreviousBackdrop("");
-      }, 3000);
+        cleanupTimer.current = null;
+      }, TRANSITION_DURATION);
+
+      // Prevent another transition from interrupting this animation.
+      await new Promise(resolve => {
+        setTimeout(resolve, TRANSITION_DURATION);
+      });
     } finally {
       transitionLock.current = false;
     }
   }, [items, activeIndex]);
 
-  // Automatically preload the upcoming slide.
+  // Preload the upcoming slide's backdrop and logo.
   useEffect(() => {
     if (items.length <= 1) return;
 
     const nextIndex = (activeIndex + 1) % items.length;
-    const nextBackdrop = items[nextIndex]?.backdrop;
 
-    if (nextBackdrop) {
-      preloadImage(nextBackdrop);
-    }
+    preloadSlide(items[nextIndex]);
   }, [activeIndex, items]);
 
-  // Automatic slide duration: 8 seconds.
+  // Automatic slide interval: 6 seconds.
   useEffect(() => {
     if (items.length <= 1) return;
 
     const timer = setTimeout(() => {
       const nextIndex = (activeIndex + 1) % items.length;
       changeSlide(nextIndex);
-    }, 8000);
+    }, SLIDE_INTERVAL);
 
     return () => clearTimeout(timer);
   }, [activeIndex, items.length, changeSlide]);
@@ -274,6 +334,7 @@ export default function HeroSlider() {
             src={previousBackdrop}
             alt=""
             aria-hidden="true"
+            draggable="false"
           />
         )}
 
@@ -283,8 +344,10 @@ export default function HeroSlider() {
             className="hero-backdrop hero-backdrop-in"
             src={currentBackdrop}
             alt=""
+            aria-hidden="true"
             fetchPriority="high"
             decoding="async"
+            draggable="false"
           />
         )}
 
@@ -310,7 +373,9 @@ export default function HeroSlider() {
               className="hero-title-logo"
               src={item.logo}
               alt={item.title || "Featured title"}
+              decoding="async"
               onError={() => setLogoFailed(true)}
+              draggable="false"
             />
           ) : (
             <h1 className="hero-title">
