@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import {
   NavLink,
@@ -22,9 +23,29 @@ import ProviderTest from "./pages/ProviderTest.jsx";
 import NotFound from "./pages/NotFound.jsx";
 import SearchBar from "./components/search/SearchBar.jsx";
 
+const ADSTERRA_SCRIPT_URL =
+  "https://aarems.org/1/05077d41159b882a4c0c5d263dfe3b4d";
+
 function Shell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
+
+  // Global Adsterra Popunder
+  useEffect(() => {
+    const existingScript = document.querySelector(
+      'script[data-uniplay-adsterra="true"]'
+    );
+
+    if (existingScript) return;
+
+    const script = document.createElement("script");
+
+    script.src = ADSTERRA_SCRIPT_URL;
+    script.setAttribute("data-cfasync", "false");
+    script.setAttribute("data-uniplay-adsterra", "true");
+
+    document.body.appendChild(script);
+  }, []);
 
   useEffect(() => {
     setMenuOpen(false);
