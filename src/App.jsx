@@ -26,25 +26,67 @@ import SearchBar from "./components/search/SearchBar.jsx";
 const ADSTERRA_SCRIPT_URL =
   "https://aarems.org/1/05077d41159b882a4c0c5d263dfe3b4d";
 
+const ADSTERRA_SCRIPT_SELECTOR =
+  'script[data-uniplay-adsterra="true"]';
+
+function loadAdsterraScript() {
+  const existingScript = document.querySelector(
+    ADSTERRA_SCRIPT_SELECTOR
+  );
+
+  if (existingScript) {
+    return existingScript;
+  }
+
+  const script = document.createElement("script");
+
+  script.src = ADSTERRA_SCRIPT_URL;
+  script.async = true;
+
+  script.setAttribute("data-cfasync", "false");
+  script.setAttribute("data-uniplay-adsterra", "true");
+  script.setAttribute("data-uniplay-status", "loading");
+
+  script.addEventListener(
+    "load",
+    () => {
+      script.setAttribute("data-uniplay-status", "loaded");
+
+      console.info(
+        "[UNIPLAY] Adsterra script loaded successfully."
+      );
+    },
+    { once: true }
+  );
+
+  script.addEventListener(
+    "error",
+    () => {
+      script.setAttribute("data-uniplay-status", "error");
+
+      console.error(
+        "[UNIPLAY] Adsterra script failed to load."
+      );
+    },
+    { once: true }
+  );
+
+  document.body.appendChild(script);
+
+  console.info(
+    "[UNIPLAY] Adsterra script inserted."
+  );
+
+  return script;
+}
+
 function Shell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
 
   // Global Adsterra Popunder
   useEffect(() => {
-    const existingScript = document.querySelector(
-      'script[data-uniplay-adsterra="true"]'
-    );
-
-    if (existingScript) return;
-
-    const script = document.createElement("script");
-
-    script.src = ADSTERRA_SCRIPT_URL;
-    script.setAttribute("data-cfasync", "false");
-    script.setAttribute("data-uniplay-adsterra", "true");
-
-    document.body.appendChild(script);
+    loadAdsterraScript();
   }, []);
 
   useEffect(() => {
