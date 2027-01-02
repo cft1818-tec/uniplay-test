@@ -1,7 +1,7 @@
 
 /* =========================================
    UNIPLAY — PREMIUM CINEMATIC HERO SLIDER
-   Dynamic Animation & Smooth Transitions
+   Final Dynamic Animation & Smooth Transitions
 ========================================= */
 
 .hero-slider {
@@ -46,22 +46,22 @@
   pointer-events: none;
 }
 
-/* Incoming image */
+/* Incoming backdrop */
 
 .hero-backdrop-in {
   z-index: 2;
 
-  animation: heroBackdropIn 1.2s
-    cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: heroBackdropIn 1.65s
+    cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Outgoing image */
+/* Outgoing backdrop */
 
 .hero-backdrop-out {
   z-index: 1;
 
-  animation: heroBackdropOut 1.2s
-    cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: heroBackdropOut 1.65s
+    cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* =========================================
@@ -69,24 +69,24 @@
 ========================================= */
 
 @keyframes heroBackdropIn {
-  from {
+  0% {
     opacity: 0;
     transform: scale(1.045) translate3d(0, 5px, 0);
   }
 
-  to {
+  100% {
     opacity: 1;
     transform: scale(1) translate3d(0, 0, 0);
   }
 }
 
 @keyframes heroBackdropOut {
-  from {
+  0% {
     opacity: 1;
     transform: scale(1) translate3d(0, 0, 0);
   }
 
-  to {
+  100% {
     opacity: 0;
     transform: scale(1.025) translate3d(0, -3px, 0);
   }
@@ -163,7 +163,6 @@
   opacity: 0;
 
   animation-name: heroElementEnter;
-  animation-duration: 750ms;
   animation-timing-function:
     cubic-bezier(0.16, 1, 0.3, 1);
   animation-fill-mode: both;
@@ -171,38 +170,48 @@
   will-change: opacity, transform;
 }
 
-/* Individual stagger timing */
+/* Eyebrow */
 
 .hero-eyebrow {
-  animation-duration: 650ms;
-  animation-delay: 40ms;
+  animation-duration: 1100ms;
+  animation-delay: 70ms;
 }
+
+/* PNG Logo / Text Title */
 
 .hero-title-logo,
 .hero-title {
-  animation-duration: 750ms;
-  animation-delay: 120ms;
+  animation-duration: 1450ms;
+  animation-delay: 170ms;
 }
+
+/* Synopsis */
 
 .hero-synopsis {
-  animation-duration: 850ms;
-  animation-delay: 220ms;
+  animation-duration: 1550ms;
+  animation-delay: 280ms;
 }
+
+/* Explore Button */
 
 .hero-watch-button {
-  animation-duration: 900ms;
-  animation-delay: 320ms;
+  animation-duration: 1600ms;
+  animation-delay: 390ms;
 }
 
-/* Shared content animation */
+/* Shared cinematic entrance */
 
 @keyframes heroElementEnter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 20px, 0) scale(0.985);
+    transform: translate3d(0, 25px, 0) scale(0.985);
   }
 
-  65% {
+  55% {
+    opacity: 0.85;
+  }
+
+  75% {
     opacity: 1;
   }
 
