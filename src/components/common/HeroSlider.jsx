@@ -13,8 +13,8 @@ import {
   getHeroDetailsUrl
 } from "../../services/hero.js";
 
-const SLIDE_INTERVAL = 6000;
-const TRANSITION_DURATION = 1300;
+const SLIDE_INTERVAL = 5500;
+const TRANSITION_DURATION = 1750;
 
 // Shared image cache prevents repeated downloads.
 const imageCache = new Map();
